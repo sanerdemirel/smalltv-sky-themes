@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+
+# What a build writes elsewhere than into the repository's own folders: the folder of `generator/build.py --out DIR`
+# (out, build, dist) and every package with a place of your own. The two packages in packages/ are the repository's own.
+/out/
+/build/
+/dist/
+*.stheme
+!packages/*.stheme
+
+# PlatformIO (only used to fetch two libraries into the home folder, but a person may run it here), editors, macOS
+.pio/
+.idea/
+.vscode/
+.DS_Store

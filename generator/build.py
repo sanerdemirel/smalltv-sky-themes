@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Builds the two themes: draws the pictures and the manifests into sky-hills/ and sky-city/, then packs each folder into
+a package with the packer of smalltv-mod.
+
+Without a place (the default) the themes take their place from the TV: packages/sky-hills.stheme and packages/sky-city.stheme (they
+need the firmware release that has the device location in a data URL).
+With --lat and --lon the same two packages are built with that place written in (any firmware from 3.17.0 on).
+
+Usage:
+  SMALLTV_MOD=/path/to/smalltv-mod python3 generator/build.py [--lat LAT --lon LON | --urls-from theme.json] [--out DIR]
+  python3 generator/build.py --folders-only        (draw the folders only: no checkout of smalltv-mod is needed)
+
+  --lat, --lon     a fixed place the weather is asked for, as plain decimals (for example 51.5 and -0.1); they go together
+  --urls-from FILE copy the two data URLs from another theme.json instead
+  --out DIR        write sky-hills, sky-city and packages into DIR (default: the top folder of this repository)
+  --mod DIR        the checkout of smalltv-mod (default: the environment variable SMALLTV_MOD)
+  --folders-only   do not pack
+
+smalltv-mod must be a release or a branch that allows 40 layers (Sky Hills has 35, Sky City 36) and, for the packages that take the
+place from the TV, has the device location. The packer needs Pillow and a C++ compiler (it validates the package with the firmware's
+own parser, see tools/theme_native.py there).
+It prints the size, the layers and the show rules of each package and ends with the line "sky build done".
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here))
+
+import make_assets  # noqa: E402
+import theme_json  # noqa: E402
+
+THEMES = ('hills', 'city')
+LAYER_LIMIT = '40'
+
+
+def packer_of(mod):
+    return Path(mod) / 'tools' / 'smalltv_theme.py'
+
+
+def pack(mod, folder, package):
+    """Packs a theme folder with the packer of smalltv-mod; it validates the package too."""
+    packer = packer_of(mod)
+    env = dict(os.environ)
+    env.setdefault('SMALLTV_THEME_MAX_LAYERS', LAYER_LIMIT)
+    package.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([sys.executable, str(packer), 'build', str(folder), str(package)], check=True, env=env)
+
+
+def describe(package, manifest):
+    """A line for a package."""
+    rules = sum(len(layer.get('show', [])) for layer in manifest['layers'])
+    return f'{package.name}: {package.stat().st_size} bytes, {len(manifest["layers"])} layers, {rules} show rules'
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--lat', help='latitude of the place, for example 51.5')
+    parser.add_argument('--lon', help='longitude of the place, for example -0.1')
+    parser.add_argument('--urls-from', help='copy the two data URLs from this theme.json')
+    parser.add_argument('--out', default=str(here.parent), help='the folder that gets sky-hills, sky-city and packages')
+    parser.add_argument('--mod', default=os.environ.get('SMALLTV_MOD'), help='the checkout of smalltv-mod (default: $SMALLTV_MOD)')
+    parser.add_argument('--folders-only', action='store_true', help='draw the folders, do not pack them')
+    args = parser.parse_args(argv)
+    if (args.lat is None) != (args.lon is None):
+        parser.error('--lat and --lon go together: give both or neither')
+    if args.urls_from and args.lat is not None:
+        parser.error('--urls-from cannot be used with --lat and --lon')
+    place = None
+    if args.lat is not None:
+        place = (args.lat, args.lon)
+        try:
+            theme_json.weather_urls(*place)
+        except ValueError as error:
+            parser.error(str(error))
+    if not args.folders_only and not args.mod:
+        parser.error('the packer is in smalltv-mod: set SMALLTV_MOD (or give --mod), or use --folders-only')
+    if not args.folders_only and not packer_of(args.mod).exists():
+        parser.error(f'{packer_of(args.mod)} not found: SMALLTV_MOD (or --mod) must name a checkout of smalltv-mod')
+    out = Path(args.out)
+    for variant in THEMES:
+        folder = out / f'sky-{variant}'
+        manifest = make_assets.make(variant, folder, args.urls_from, place=place)
+        print(f'sky-{variant}: {len(manifest["layers"])} layers, written to {folder}', flush=True)
+        if not args.folders_only:
+            package = out / 'packages' / f'sky-{variant}.stheme'
+            pack(args.mod, folder, package)
+            print(describe(package, json.loads((folder / 'theme.json').read_text(encoding='utf-8'))), flush=True)
+    print('sky build done', flush=True)
+
+
+if __name__ == '__main__':
+    main()

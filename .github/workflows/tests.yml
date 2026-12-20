@@ -1,0 +1,66 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+# Read-only. The tests run code from the branch they test, so the job gets no token that can write, and it uses no secret.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      # This repository, and the engine the tests run against: smalltv-mod at the release that allows 40 layers by default and has
+      # the device location in a data URL (a data source with "location": true), v3.19.0. They sit side by side, as in
+      # TECHNICAL.md, which names the same tag.
+      - uses: actions/checkout@v7
+        with:
+          path: smalltv-sky-themes
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: giovi321/smalltv-mod
+          ref: v3.19.0
+          path: smalltv-mod
+          persist-credentials: false
+
+      # The last release before the device location (v3.18.0): tests/test_build.py checks that it refuses the packages that take their
+      # place from the TV, with the text that TECHNICAL.md quotes, and accepts a package with a place written in.
+      - uses: actions/checkout@v7
+        with:
+          repository: giovi321/smalltv-mod
+          ref: v3.18.0
+          path: smalltv-mod-before
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # The packer checks a package with the firmware's own parser, built for 32-bit as on the device (g++-multilib), and Pillow
+      # draws the pictures.
+      - name: Install a compiler for 32-bit programs and Pillow
+        run: |
+          sudo apt-get update && sudo apt-get install -y g++-multilib
+          cd smalltv-sky-themes
+          pip install -r requirements.txt
+
+      # PlatformIO is only used to fetch two libraries that the host tools of smalltv-mod include (ArduinoJson and the font table
+      # of GFX Library for Arduino). No firmware is built.
+      - name: Fetch the two libraries
+        run: |
+          pip install platformio==6.2.0
+          pio pkg install --global --library "bblanchon/ArduinoJson@7.4.3" --library "moononournation/GFX Library for Arduino@1.6.9"
+
+      - name: Run the tests
+        working-directory: smalltv-sky-themes
+        env:
+          SMALLTV_MOD: ${{ github.workspace }}/smalltv-mod
+          SMALLTV_MOD_NO_LOCATION: ${{ github.workspace }}/smalltv-mod-before
+        run: |
+          export SMALLTV_ARDUINOJSON_INCLUDE="$HOME/.platformio/lib/ArduinoJson/src"
+          export SMALLTV_GFX_INCLUDE="$HOME/.platformio/lib/GFX Library for Arduino/src"
+          sh tests/run.sh all
