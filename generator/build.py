@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Builds the two themes: draws the pictures and the manifests into sky-hills/ and sky-city/, then packs each folder into
-a package with the packer of smalltv-mod.
+a package with the packer of smalltv-mod. Each theme gets a second package with a 12-hour clock and AM/PM
+(sky-hills-12h.stheme, sky-city-12h.stheme); its folder is made in a temporary folder and not kept.
 
-Without a place (the default) the themes take their place from the TV: packages/sky-hills.stheme and packages/sky-city.stheme (they
-need the firmware release that has the device location in a data URL).
-With --lat and --lon the same two packages are built with that place written in (any firmware from 3.17.0 on).
+Without a place (the default) the themes take their place from the TV: the four packages in packages/ (they need the firmware
+release that has the device location in a data URL).
+With --lat and --lon the same four packages are built with that place written in (any firmware from 3.17.0 on).
 
 Usage:
   SMALLTV_MOD=/path/to/smalltv-mod python3 generator/build.py [--lat LAT --lon LON | --urls-from theme.json] [--out DIR]
@@ -14,10 +15,10 @@ Usage:
   --urls-from FILE copy the two data URLs from another theme.json instead
   --out DIR        write sky-hills, sky-city and packages into DIR (default: the top folder of this repository)
   --mod DIR        the checkout of smalltv-mod (default: the environment variable SMALLTV_MOD)
-  --folders-only   do not pack
+  --folders-only   do not pack (draws sky-hills and sky-city only)
 
-smalltv-mod must be a release or a branch that allows 40 layers (Sky Hills has 35, Sky City 36) and, for the packages that take the
-place from the TV, has the device location. The packer needs Pillow and a C++ compiler (it validates the package with the firmware's
+smalltv-mod must be a release or a branch that allows 40 layers (Sky Hills has 35, Sky City 36; the 12-hour packages one more
+each) and, for the packages that take the place from the TV, has the device location. The packer needs Pillow and a C++ compiler (it validates the package with the firmware's
 own parser, see tools/theme_native.py there).
 It prints the size, the layers and the show rules of each package and ends with the line "sky build done".
 """
@@ -26,6 +27,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
@@ -90,6 +92,13 @@ def main(argv=None):
             package = out / 'packages' / f'sky-{variant}.stheme'
             pack(args.mod, folder, package)
             print(describe(package, json.loads((folder / 'theme.json').read_text(encoding='utf-8'))), flush=True)
+            # The 12-hour package: the same theme with another clock. No source folder is kept for it.
+            with tempfile.TemporaryDirectory() as scratch:
+                folder = Path(scratch) / f'sky-{variant}-12h'
+                manifest = make_assets.make(variant, folder, args.urls_from, place=place, clock=12)
+                package = out / 'packages' / f'sky-{variant}-12h.stheme'
+                pack(args.mod, folder, package)
+                print(describe(package, manifest), flush=True)
     print('sky build done', flush=True)
 
 

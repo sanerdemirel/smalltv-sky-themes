@@ -1,6 +1,6 @@
 {
   "spec": 2,
-  "theme": {"id": "sky-city", "name": "Sky City", "author": "sanerdemirel (font: Arvo Bold, SIL OFL 1.1)", "version": "1.1.0"},
+  "theme": {"id": "sky-city", "name": "Sky City", "author": "sanerdemirel (font: Arvo Bold, SIL OFL 1.1)", "version": "1.2.0"},
   "display": {"width": 240, "height": 240, "background": "#0e121c"},
   "data": [
     {"id": "w", "interval": 600, "location": true, "url": "http://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code,is_day,wind_speed_10m,precipitation,terrestrial_radiation,cloud_cover_mid&timezone=auto", "fields": [{"id": "temp", "path": "current.temperature_2m", "decimals": 0}, {"id": "code", "path": "current.weather_code"}, {"id": "day", "path": "current.is_day"}, {"id": "wind", "path": "current.wind_speed_10m", "decimals": 0}, {"id": "rain", "path": "current.precipitation", "decimals": 1}, {"id": "sun", "path": "current.terrestrial_radiation"}, {"id": "mid", "path": "current.cloud_cover_mid"}]},

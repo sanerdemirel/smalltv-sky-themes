@@ -3,9 +3,10 @@
 
 Needs SMALLTV_MOD (a checkout of smalltv-mod that allows 40 layers), Pillow and a C++ compiler. Builds into temporary folders;
 the folders and packages of this repository are not touched. Checks:
-  B1 build.py exits 0 and its last line is "sky build done"; the packer says "validated" for each of the two packages in packages/
-     (they take the place from the TV), and the build writes nothing else: no folder in packages/
-  B2 the hills have 35 layers and 31 show rules, the city 36 and 32 (the lit windows); the size is printed
+  B1 build.py exits 0 and its last line is "sky build done"; the packer says "validated" for each of the four packages in packages/
+     (24-hour and 12-hour clock; they take the place from the TV), and the build writes nothing else: no folder in packages/
+  B2 the hills have 35 layers and 31 show rules, the city 36 and 32 (the lit windows); the 12-hour packages have one layer,
+     two show rules and one font more (the second time layer); the size is printed
   B3 the data URLs inside the packages: host api.open-meteo.com, at most 200 bytes, terrestrial_radiation, the place is {lat} and
      {lon} with "location": true, the weather is fetched every 600 s and the daily values every 3600 s
   B4 a second build gives the same bytes
@@ -14,7 +15,8 @@ the folders and packages of this repository are not touched. Checks:
      stops with a message and writes nothing
   B7 an engine WITHOUT the location feature (SMALLTV_MOD_NO_LOCATION, optional) refuses a package that takes its place from the TV
      with a clear text and accepts the package of a build with a place written in
-  B8 packages/ holds the two packages and nothing else
+  B8 packages/ holds the four packages and nothing else
+(What differs between the 12-hour and the 24-hour packages is in test_clock12.py.)
 Prints 'sky build test passed'.
 """
 import json
@@ -32,6 +34,9 @@ sys.path.insert(0, str(HERE))
 import package_lib  # noqa: E402
 
 MOD = os.environ.get('SMALLTV_MOD')
+FOLDERS = ('sky-hills', 'sky-city')                                            # the theme source folders
+PACKAGES = ('sky-hills', 'sky-city', 'sky-hills-12h', 'sky-city-12h')           # the packages
+FILES = sorted(f'{name}.stheme' for name in PACKAGES)
 _TEMP = tempfile.TemporaryDirectory()
 _RUNS = {}
 
@@ -59,25 +64,29 @@ class Build(unittest.TestCase):
         code, output, out = run('first')
         self.assertEqual(code, 0, output[-800:])
         self.assertEqual(output.strip().splitlines()[-1], 'sky build done')
-        self.assertEqual(output.count(' bytes (validated)'), 2, output)
-        self.assertEqual(sorted(path.name for path in (out / 'packages').iterdir()), ['sky-city.stheme', 'sky-hills.stheme'],
-                         'the default build writes the two packages and no folder')
+        self.assertEqual(output.count(' bytes (validated)'), 4, output)
+        self.assertEqual(sorted(path.name for path in (out / 'packages').iterdir()), FILES,
+                         'the default build writes the four packages and no folder')
 
     def test_b2_layers_and_sizes(self):
         _, output, out = run('first')
-        for name in ('sky-hills', 'sky-city'):
+        for name in PACKAGES:
             package = out / 'packages' / f'{name}.stheme'
             manifest = manifest_of(package)
             rules = sum(len(layer.get('show', [])) for layer in manifest['layers'])
-            layers = 36 if name == 'sky-city' else 35       # the city has the lit windows as a layer of their own
+            city, half = name.startswith('sky-city'), name.endswith('-12h')
+            layers = (36 if city else 35) + half       # the city has the lit windows; a 12-hour package has a second time layer
             self.assertEqual(len(manifest['layers']), layers, name)
-            self.assertEqual(rules, 32 if name == 'sky-city' else 31, name)
+            self.assertEqual(rules, (32 if city else 31) + 2 * half, name)   # one rule on each of the two time layers
+            self.assertTrue(layers <= 40 and rules <= 36, f'{name}: {layers} layers, {rules} show rules')
+            fonts = sorted({layer['font'] for layer in manifest['layers'] if 'font' in layer})
+            self.assertEqual(fonts, ['sky-big', 'sky-cold', 'sky-small'] if half else ['sky-big', 'sky-small'], name)
             self.assertIn(f'{name}.stheme: {package.stat().st_size} bytes, {layers} layers, {rules} show rules', output)
             self.assertLess(package.stat().st_size, 3 * 1024 * 1024)
 
     def test_b3_the_data_inside_the_packages(self):
         _, _, out = run('first')
-        for name in ('sky-hills', 'sky-city'):
+        for name in PACKAGES:
             for source in manifest_of(out / 'packages' / f'{name}.stheme')['data']:
                 url = source['url']
                 self.assertTrue(url.startswith('http://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&'), url)
@@ -87,16 +96,16 @@ class Build(unittest.TestCase):
             self.assertIn('terrestrial_radiation', weather)
 
     def test_b3_the_intervals_inside_the_packages(self):
-        # The weather is fetched every 600 s (10 minutes) and the daily values every 3600 s, in both packages.
+        # The weather is fetched every 600 s (10 minutes) and the daily values every 3600 s, in all packages.
         _, _, out = run('first')
-        for name in ('sky-hills', 'sky-city'):
+        for name in PACKAGES:
             data = {s['id']: s['interval'] for s in manifest_of(out / 'packages' / f'{name}.stheme')['data']}
             self.assertEqual(data, {'w': 600, 'd': 3600}, name)
 
     def test_b3_a_build_with_a_place_differs_in_the_place_and_nothing_else(self):
         _, _, out = run('first')
         _, _, placed = run('place-london', '--lat', '51.5', '--lon', '-0.1')
-        for name in ('sky-hills', 'sky-city'):
+        for name in PACKAGES:
             device = manifest_of(out / 'packages' / f'{name}.stheme')
             fixed = manifest_of(placed / 'packages' / f'{name}.stheme')
             for source in device['data']:
@@ -108,13 +117,14 @@ class Build(unittest.TestCase):
         _, _, one = run('first')
         code, output, two = run('second')
         self.assertEqual(code, 0, output[-800:])
-        for name in ('sky-hills', 'sky-city'):
+        for name in PACKAGES:
             self.assertEqual((one / 'packages' / f'{name}.stheme').read_bytes(), (two / 'packages' / f'{name}.stheme').read_bytes(), name)
 
     def test_b5_the_packages_in_the_repository_are_fresh(self):
         _, _, out = run('first')
-        for name in ('sky-hills', 'sky-city'):
+        for name in PACKAGES:
             self.assertEqual((ROOT / 'packages' / f'{name}.stheme').read_bytes(), (out / 'packages' / f'{name}.stheme').read_bytes(), name)
+        for name in FOLDERS:
             self.assertEqual((ROOT / name / 'theme.json').read_bytes(), (out / name / 'theme.json').read_bytes(), name)
             for path in sorted((out / name).rglob('*.png')):
                 self.assertEqual(path.read_bytes(), (ROOT / name / path.relative_to(out / name)).read_bytes(), path)
@@ -128,13 +138,13 @@ class Build(unittest.TestCase):
     def test_b6_another_place(self):
         code, output, out = run('place', '--lat', '48.9', '--lon', '2.4')
         self.assertEqual(code, 0, output[-800:])
-        for name in ('sky-hills', 'sky-city'):
+        for name in PACKAGES:
             for source in manifest_of(out / 'packages' / f'{name}.stheme')['data']:
                 self.assertIn('latitude=48.9&longitude=2.4&', source['url'])
                 self.assertNotIn('location', source)
-        self.assertEqual(sorted(path.name for path in (out / 'packages').iterdir()), ['sky-city.stheme', 'sky-hills.stheme'],
-                         'a place of your own builds the two packages and no folder')
-        self.assertEqual(output.count(' bytes (validated)'), 2, output)
+        self.assertEqual(sorted(path.name for path in (out / 'packages').iterdir()), FILES,
+                         'a place of your own builds the four packages and no folder')
+        self.assertEqual(output.count(' bytes (validated)'), 4, output)
 
 
 OLD_MOD = os.environ.get('SMALLTV_MOD_NO_LOCATION')
@@ -153,29 +163,29 @@ class EngineWithoutTheFeature(unittest.TestCase):
 
     def test_b7_the_old_engine_refuses_the_package_that_takes_its_place_from_the_tv(self):
         _, _, out = run('first')
-        for name in ('sky-hills', 'sky-city'):
+        for name in PACKAGES:
             code, text = self.validate(OLD_MOD, out / 'packages' / f'{name}.stheme')
             self.assertNotEqual(code, 0, text)
             self.assertIn('data[0].location: unknown field', text)       # the text TECHNICAL.md quotes
 
     def test_b7_the_old_engine_accepts_a_package_with_a_place_written_in(self):
         _, _, out = run('place', '--lat', '48.9', '--lon', '2.4')
-        for name in ('sky-hills', 'sky-city'):
+        for name in PACKAGES:
             code, text = self.validate(OLD_MOD, out / 'packages' / f'{name}.stheme')
             self.assertEqual(code, 0, text)
 
     def test_b7_the_engine_with_the_feature_accepts_both_kinds(self):
         _, _, out = run('first')
         _, _, placed = run('place', '--lat', '48.9', '--lon', '2.4')
-        for name in ('sky-hills', 'sky-city'):
+        for name in PACKAGES:
             for folder in (out, placed):
                 code, text = self.validate(MOD, folder / 'packages' / f'{name}.stheme')
                 self.assertEqual(code, 0, text)
 
 
 class BuildWithoutTheChecks(unittest.TestCase):
-    def test_b8_the_two_packages_and_nothing_else(self):
-        self.assertEqual(sorted(path.name for path in (ROOT / 'packages').iterdir()), ['sky-city.stheme', 'sky-hills.stheme'])
+    def test_b8_the_four_packages_and_nothing_else(self):
+        self.assertEqual(sorted(path.name for path in (ROOT / 'packages').iterdir()), FILES)
 
     def test_b6_a_bad_place_stops(self):
         code, output, out = run('bad', '--folders-only', '--lat', '95', '--lon', '0', mod='')

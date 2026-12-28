@@ -42,6 +42,24 @@ FONTS = {
     'sky-small': (20, ' -0123456789ADFJMNOSTWabcdeghilnoprtuvy./m'),
 }
 
+# The packages with a 12-hour clock (Sky Hills 12h, Sky City 12h) differ from the others in the text of the time and in the
+# file the big font is made from. AM/PM is part of the time's text, so it follows the time closely. SkyClock-Bold.ttf is Arvo
+# Bold with small raised A, P and M and a 3 px space (make_clock_font.py); its digits are Arvo's, so the line box is the same.
+TIME_12 = '{hh}:{MM} {AMPM}'
+CLOCK_FONT_FILE = 'SkyClock-Bold.ttf'
+# On a very cold day the high/low line is wide ("-20/-25") and reaches into AM/PM. So while it prints a high of -10 or lower,
+# a second time layer with 11 px AM/PM (the font sky-cold) takes the place of the usual one. Both have the same text and place.
+COLD_FONT = 'sky-cold'
+COLD_FONT_FILE = 'SkyClock11-Bold.ttf'
+# The rules of the two layers read the fetched high (Open-Meteo sends one decimal); the line prints it with no decimals, half
+# away from zero: -9.5 prints "-10" and -9.4 prints "-9". The second number is the next one above -9.5 that the firmware can
+# hold (it compares floats), so there is no value for which both layers are drawn, or neither.
+COLD_HIGH = -9.5                # the cold layer: from this value down
+ABOVE_COLD_HIGH = -9.499999     # the usual layer: from this value up, and with no value
+# The fonts of a 12-hour package that differ from FONTS or are added to them: name -> (font file, size, glyphs).
+_CLOCK_GLYPHS = ' -0123456789:AMP'
+CLOCK_FONTS = {'sky-big': (CLOCK_FONT_FILE, BIG_SIZE, _CLOCK_GLYPHS), COLD_FONT: (COLD_FONT_FILE, BIG_SIZE, _CLOCK_GLYPHS)}
+
 # Text layers: id -> (x, y, anchor, value, font, colour). y is the top of the line box: the baseline (date lines 166 and 189,
 # time 231; temperature 185, hi/lo 209, rain 231) minus the font's ascent (big 35, small 16).
 # Tokens used: {DD} {MON} {YY} (date line 1), {WD} {WW} (line 2), {HH} {MM}, {w.temp}, {d.hi} {d.lo}, {w.rain}.

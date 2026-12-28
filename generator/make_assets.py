@@ -47,13 +47,20 @@ def art_files(variant, flag=layout.FLAG_DEFAULT, plan=wind_art.DEFAULT_PLAN):
     return files
 
 
-def write_fonts(out):
+def write_fonts(out, clock=24):
+    """The fonts of a theme folder: the font files, the licence text and one .json for each package font. The licence of
+    Arvo Bold goes with the two SkyClock fonts too (they are changed copies under the same licence)."""
     fonts = out / 'fonts'
     fonts.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(here / 'fonts' / layout.FONT_FILE, fonts / layout.FONT_FILE)
-    shutil.copyfile(here / 'fonts' / 'OFL-arvo.txt', fonts / 'OFL-arvo.txt')
-    for name, (size, glyphs) in layout.FONTS.items():
-        (fonts / f'{name}.json').write_text(json.dumps({'file': layout.FONT_FILE, 'size': size, 'glyphs': glyphs}) + '\n', encoding='utf-8', newline='\n')
+    package_fonts = {name: (layout.FONT_FILE, size, glyphs) for name, (size, glyphs) in layout.FONTS.items()}
+    if clock == 12:
+        package_fonts.update(layout.CLOCK_FONTS)
+    used = set()
+    for name, (file, size, glyphs) in package_fonts.items():
+        used.add(file)
+        (fonts / f'{name}.json').write_text(json.dumps({'file': file, 'size': size, 'glyphs': glyphs}) + '\n', encoding='utf-8', newline='\n')
+    for file in sorted(used | {'OFL-arvo.txt'}):
+        shutil.copyfile(here / 'fonts' / file, fonts / file)
 
 
 def urls_of(path):
@@ -63,20 +70,22 @@ def urls_of(path):
 
 
 def make(variant, out, urls_from=None, flag=layout.FLAG_DEFAULT, plan=wind_art.DEFAULT_PLAN, showers=None, top_light=None, peek=None,
-         place=None):
+         place=None, clock=24):
     """Writes one theme into the folder `out` and returns its manifest.
+    `clock`: 24 or 12 (the folder of a 12-hour package; build.py makes it in a temporary folder).
     The data URLs come from the theme.json named by `urls_from`, else from `place` (latitude, longitude as text), else they take
     the place from the TV (the default). A manifest gets "location": true exactly when its URLs have {lat} and {lon}."""
     url_w, url_d = urls_of(urls_from) if urls_from else theme_json.weather_urls(*(place or ()))
     lights = strip_art.windows_box() if variant == 'city' else None     # only the city has lit windows
-    manifest = theme_json.manifest(variant, strip_art.strip_y(variant), wind_art.boxes(variant, flag, plan), url_w, url_d, plan, showers, top_light, peek, lights)
+    manifest = theme_json.manifest(variant, strip_art.strip_y(variant), wind_art.boxes(variant, flag, plan), url_w, url_d, plan, showers, top_light, peek, lights,
+                                   clock)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     for name, image in art_files(variant, flag, plan).items():
         path = out / name
         path.parent.mkdir(parents=True, exist_ok=True)
         image.save(path)
-    write_fonts(out)
+    write_fonts(out, clock)
     (out / 'theme.json').write_text(theme_json.dumps(manifest), encoding='utf-8', newline='\n')    # (the same bytes on Windows too)
     return manifest
 

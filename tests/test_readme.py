@@ -19,6 +19,9 @@ README.md
   S8 the privacy lines: plain http, only after the box, about 1 km (2 decimals) as in the firmware
   S9 the update of a theme: switch to another clock, Remove, install the new file, tick the box again (in this order)
   S10 the weather "within a few minutes" may not come while the web page is open: close it; then it comes within about 10 minutes
+  S11 the two clocks: all four files are named, the 12-hour one of each theme exists, and the change from one clock to the
+     other is switch to another clock, Remove, install the other file, tick the box again (in this order); nothing about the
+     size of AM/PM
 
 TECHNICAL.md
   R1 the URLs (the two that take the place from the TV and the two of a place written in by a build), the byte counts, the 200-byte
@@ -27,7 +30,7 @@ TECHNICAL.md
   R2 the layer count, the show rules, the refresh intervals and the requests a day, the wind speeds and the stale-data
      time, read from the built manifests and from generator/layout.py
   R3 the table of fields: every field of the manifests is in it, with its path; w.rain is the sum of the last 15 minutes
-  R4 the sizes of the packages in packages/ (the text gives them in bytes and in KiB)
+  R4 the sizes of the four packages in packages/ (the text gives them in bytes and in KiB)
   R5 every relative link and picture exists
   R6 there is no FILL_IN mark in TECHNICAL.md (a mark would wait for a fact nobody has yet)
   R7 with SMALLTV_MOD: the firmware facts (2 decimals, 6 and 7 bytes, a new look every 5 seconds, the memory numbers) are the ones
@@ -54,10 +57,14 @@ TECHNICAL.md
       Open-Meteo pages were read
   R22 the chapters: their names and order; each fact is in the chapter whose title says so; the requirements hold no measurement, and what
       is not known, not measured or not tested is only in "Known limits and open questions"
+  R23 the 12-hour packages: the files, one layer more (from the built packages), the one sentence about the smaller AM/PM with
+      the high of layout.COLD_HIGH as the screen prints it, the two clock fonts and their maker, the change of the fonts in the
+      credits, and that they were not measured on a device
 The damage classes break a copy of a text in one place at a time and expect the checks above to find it.
 
 Usage: python3 tests/test_readme.py          (R7 and S7 also need SMALLTV_MOD and a compiler that builds 32-bit programs)
 """
+import collections
 import html
 import json
 import math
@@ -80,6 +87,12 @@ import theme_json  # noqa: E402
 SCENES = ('partly-cloudy-day', 'clear-night', 'rain', 'snow', 'thunder', 'fog', 'windy-day')
 README_SCENES = ('partly-cloudy-day', 'clear-night', 'rain', 'snow')       # the four pictures of README.md
 THEMES = ('sky-hills', 'sky-city')
+# The four packages: each theme with a 24-hour and with a 12-hour clock.
+PACKAGES = ('sky-hills', 'sky-city', 'sky-hills-12h', 'sky-city-12h')
+CLOCK_PICTURE = 'pictures/sky-city/12-hour-clock.png'     # the one still picture of the 12-hour clock in README.md
+CLOCK_FONTS = (layout.CLOCK_FONT_FILE, layout.COLD_FONT_FILE)
+# The high from which AM/PM is smaller, as the screen prints it (half away from zero): -9.5 reads -10.
+COLD_PRINTED = -math.floor(-layout.COLD_HIGH + 0.5)
 MOD = os.environ.get('SMALLTV_MOD')
 RELEASE = '3.17.0'                                        # the first release that allows 40 layers by default
 # The release of smalltv-mod that has the device location, and its tag: 3.19.0, the first release after 3.18.0.
@@ -108,9 +121,11 @@ FREE_STORAGE_KB = 819
 LIBRARIES_COMMAND = 'pio pkg install --global --library "bblanchon/ArduinoJson@7.4.3" --library "moononournation/GFX Library for Arduino@1.6.9"'
 EMAIL = re.compile(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}')    # not a version after an @ (ArduinoJson@7.4.3)
 # What the host check of smalltv-mod prints for each package (adds / leaves above the reserve / free at the check), in bytes.
-HOST_MEMORY = {'sky-hills': (2440, 9448, 11888), 'sky-city': (2512, 9208, 11720)}
+HOST_MEMORY = {'sky-hills': (2440, 9448, 11888), 'sky-city': (2512, 9208, 11720),
+               'sky-hills-12h': (2512, 8936, 11448), 'sky-city-12h': (2584, 8664, 11248)}
 # What was measured on a SmallTV Ultra (ESP8266) with the official release 3.19.0 and Sky City, the package that takes the place from
 # the TV. The heap: a run of 75,623 s with the web page closed the whole time, 10,736 B free at its end.
+MEASURED_VERSION = '1.1.0'
 DEVICE_HEAP = ('SmallTV Ultra (ESP8266)', 'with the web page closed', 'About 10.7 KB', 'In 21 hours', '8,120 B', '5,200 B',
                'no fetch was refused', 'the TV did not restart')
 # The loop stack: another run, of 48 hours.
@@ -126,7 +141,8 @@ CHAPTERS = {
     'Weather data and privacy': ('| `w.temp` |', 'The weather URL above is', 'Two requests: 168 a day in all', '### Privacy'),
     'Older firmware: a place of your own': ('**2. Edit and repack.**', '`America/Argentina/Buenos_Aires`'),
     'Memory and storage': ('**Storage, in numbers:**', '**Memory, on a device:**', '**Loop stack, on a device:**', '**Memory, on the host:**', 'about 819 KB'),
-    LIMITS: ('0.75 days early or 0.4 days late', 'What sets this low is not known', 'Sky Hills was not measured', '`SkipRecheckMs`'),
+    LIMITS: ('0.75 days early or 0.4 days late', 'What sets this low is not known', 'Sky Hills was not measured', '`SkipRecheckMs`',
+             '**The 12-hour packages** were not measured'),
     'Build it yourself': ('python3 generator/build.py\n', 'g++-multilib', '`--folders-only`'),
     'Run the tests': ('sh tests/run.sh all', '`OPEN_METEO_ONLINE=1 python3 tests/test_readme.py`', '`SMALLTV_MOD_NO_LOCATION`'),
     'What is in this repository': ('| `packages/` |',),
@@ -320,7 +336,7 @@ def readme_problems(readme, technical):
     for line in lines:
         expect('FILL_IN' not in line or re.search(r'FILL_IN\([a-z-]+\)', line), f'S1 a FILL_IN without its name: {line[:60]}')
     pictures = {target for target in link_targets(readme) if target.startswith('pictures/')}
-    want = {f'pictures/{theme}/{scene}.gif' for theme in THEMES for scene in README_SCENES}
+    want = {f'pictures/{theme}/{scene}.gif' for theme in THEMES for scene in README_SCENES} | {CLOCK_PICTURE}
     expect(pictures == want, f'S1 the pictures of the README differ from the expected ones: {sorted(pictures ^ want)}')
     expect(all((ROOT / picture).exists() for picture in want), 'S1 a picture of the README is missing')
     expect(re.search(r'^#+ .*\bInstall\b', readme, re.M) is not None, 'S1 there is no Install heading')
@@ -484,6 +500,18 @@ def readme_problems(readme, technical):
     expect(re.findall(r'\d+', waiting) == [str(intervals['w'] // 60)] and '#' not in waiting and 'byte' not in waiting.lower(),
            'S10 the sentence has a number besides the minutes, a number sign or bytes')
     expect('CC BY-NC 4.0' in readme and 'CC BY 4.0' in readme and 'Arvo Bold' in readme, 'S7 the credits lack a licence or the font')
+
+    # S11 the two clocks
+    for name in PACKAGES:
+        expect(f'`{name}.stheme`' in readme and (ROOT / 'packages' / f'{name}.stheme').exists(), f'S11 the package {name}.stheme is not named or not there')
+    first = next((line for line in steps if line.startswith('1. ')), '')
+    expect('12-hour' in first and '24-hour' in first, 'S11 the download step does not say which file is for which clock')
+    change = next((line for line in section(readme, 'Install').splitlines() if line.startswith('**Change between 24 and 12 hours?**')), '')
+    spots = [change.find(text) for text in ('another clock', '**Remove**', 'install the other file', 'tick the box again')]
+    expect(change != '' and min(spots) >= 0 and spots == sorted(spots),
+           'S11 the change of the clock is not: switch to another clock, Remove, install the other file, tick the box again')
+    expect('Sky Clock' in readme, 'S11 the credits do not name the changed font of the 12-hour clock')
+    expect(not re.search(r'(?i)smaller|cold days', readme), 'S11 the README speaks about the size of AM/PM')
     return found
 
 
@@ -586,9 +614,29 @@ def problems(technical):
     expect('preceding 15 minutes' in rain_row and 'snow' in rain_row and 'showers' in rain_row,
            'R3 the row of w.rain does not say that it is the sum of the preceding 15 minutes with snow and showers')
 
+    for name in PACKAGES:
+        size = package_size(name)
+        expect(f'`packages/{name}.stheme` is {size:,} bytes ({kib(size)})' in technical, f'R4 the size of {name}.stheme is {size:,} bytes ({kib(size)})')
+
+    # R23 the 12-hour packages
     for theme in THEMES:
-        size = package_size(theme)
-        expect(f'`packages/{theme}.stheme` is {size:,} bytes ({kib(size)})' in technical, f'R4 the size of {theme}.stheme is {size:,} bytes ({kib(size)})')
+        half = json.loads(dict(package_lib.read_package((ROOT / 'packages' / f'{theme}-12h.stheme').read_bytes()))['theme.json'])
+        expect(len(half['layers']) == LAYERS[theme] + 1, f'R23 {theme}-12h has {len(half["layers"])} layers, not one more')
+        expect([layer['id'] for layer in half['layers'] if layer['id'].startswith('time')] == ['time', 'time-cold'],
+               f'R23 {theme}-12h does not have the two time layers')
+    screen = section(technical, 'What the screen shows')
+    expect(f"While the day's high is {COLD_PRINTED} or lower, AM/PM is a little smaller" in screen,
+           f'R23 the text does not say that AM/PM is smaller while the high is {COLD_PRINTED} or lower')
+    expect(len(re.findall(r'(?i)smaller', technical)) == 1, 'R23 the smaller AM/PM takes more than its one sentence')
+    expect('The 12-hour packages have one layer more each' in technical, 'R23 the text does not say that a 12-hour package has one layer more')
+    expect('**The 12-hour packages** were not measured on a device yet' in limits, 'R23 the known limits do not say that the 12-hour packages were not measured')
+    for font in CLOCK_FONTS:
+        expect(f'`{font}`' in technical and (ROOT / 'generator' / 'fonts' / font).exists(), f'R23 the clock font {font} is not named or not there')
+    for text in ('`generator/make_clock_font.py`', '`--small 11`', 'fontTools'):
+        expect(text in section(technical, 'Build it yourself'), f'R23 "Build it yourself" lacks: {text}')
+    credits = section(technical, 'Credits and licence')
+    for text in ('Sky Clock', 'A, M and P', 'space', 'hinting and kerning'):
+        expect(text in credits, f'R23 the credits do not say what was changed in the font: {text}')
 
     pictures = {target for target in link_targets(technical) if target.startswith('pictures/')}
     want = {f'pictures/{theme}/weather-grid.png' for theme in THEMES}
@@ -615,21 +663,22 @@ def problems(technical):
     # R10 the memory of a device
     memory = next((line for line in technical.splitlines() if line.startswith('- **Memory, on a device:**')), '')
     expect(memory != '', 'R10 there is no line "Memory, on a device"')
-    # Sky City, 3.19.0, the package of this repository (its version is read from the files)
-    sky_city = f'Sky City {manifest("sky-city")["theme"]["version"]}'
+    # Sky City, 3.19.0, with the version that was measured (later versions of the package were not measured on a device)
+    sky_city = f'Sky City {MEASURED_VERSION}'
     for text in (f'official release {FEATURE_RELEASE}', sky_city) + DEVICE_HEAP:
         expect(text in memory, f'R10 the heap on a device lacks: {text}')
     expect('Sky Hills was not measured' in limits, 'R10 the known limits do not say that Sky Hills was not measured')
     stack = next((line for line in technical.splitlines() if line.startswith('- **Loop stack, on a device:**')), '')
     for text in (f'official release {FEATURE_RELEASE}', 'Sky City') + DEVICE_STACK:
         expect(text in stack, f'R10 the loop stack on a device lacks: {text}')
-    for theme, (adds, leaves, free) in HOST_MEMORY.items():
-        for number in (adds, leaves, free):
-            expect(grouped(number) in technical, f'R10 the host number {grouped(number)} of {theme} is not in the text')
+    # (a number that two packages share is named for each of them)
+    named = collections.Counter(grouped(number) for numbers in HOST_MEMORY.values() for number in numbers)
+    for number, times in named.items():
+        expect(len(re.findall(rf'(?<![0-9,]){number}', technical)) >= times, f'R10 the host number {number} is not in the text {times} times')
     # R11 the storage
-    sizes = {theme: package_size(theme) for theme in THEMES}
+    sizes = {name: package_size(name) for name in PACKAGES}
     expect(all(size < FREE_STORAGE_KB * 1000 for size in sizes.values()), 'R11 a package does not fit in the free storage')
-    expect(sum(sizes.values()) > FREE_STORAGE_KB * 1024, 'R11 both packages would fit in the free storage')
+    expect(sum(sorted(sizes.values())[:2]) > FREE_STORAGE_KB * 1024, 'R11 two packages would fit in the free storage')
     for text in (f'about {FREE_STORAGE_KB} KB', 'an area of 1 MB', 'Each package fits; both together do not', 'remove one before you install the other'):
         expect(text in technical, f'R11 the storage text lacks: {text}')
     # R12 Open-Meteo
@@ -805,12 +854,13 @@ class TechnicalClaims(unittest.TestCase):
         self.assertEqual(lines, ['Pillow>=11,<14'])
         self.assertIn('Pillow 11 to 13', read('TECHNICAL.md'))
 
-    def test_both_themes_are_version_1_1_0(self):
-        """Both themes have the same version."""
+    def test_both_themes_are_version_1_2_0(self):
+        """All four packages have the same version."""
         for theme in THEMES:
-            self.assertEqual(manifest(theme)['theme']['version'], '1.1.0', theme)
-            entries = dict(package_lib.read_package((ROOT / 'packages' / f'{theme}.stheme').read_bytes()))
-            self.assertEqual(json.loads(entries['theme.json'])['theme']['version'], '1.1.0', theme)
+            self.assertEqual(manifest(theme)['theme']['version'], '1.2.0', theme)
+            for name in (theme, f'{theme}-12h'):
+                entries = dict(package_lib.read_package((ROOT / 'packages' / f'{name}.stheme').read_bytes()))
+                self.assertEqual(json.loads(entries['theme.json'])['theme']['version'], '1.2.0', name)
 
     def test_the_author_names_the_font(self):
         for theme in THEMES:
@@ -899,6 +949,14 @@ class TheShortChecksCanFail(unittest.TestCase):
         self.caught('the moon in about its real phase', 'the moon in its real phase', 'S6')
         self.caught('the moon in about its real phase', 'the moon', 'S6')
 
+    def test_the_clock_lines_changed(self):
+        self.caught('`sky-city-12h.stheme`', '`sky-city-12.stheme`', 'S11')
+        self.caught('**Change between 24 and 12 hours?**', '**Another clock?**', 'S11')
+        self.caught('install the other file', 'use the other file', 'S11')
+        self.caught('Sky Clock', 'another font', 'S11')
+        self.caught('## Install', 'On cold days AM/PM is smaller.\n\n## Install', 'S11')
+        self.caught(f'({CLOCK_PICTURE})', '(pictures/sky-city/rain.gif)', 'S1')
+
     def test_the_update_line_changed(self):
         self.caught('Switch to another clock, click **Remove**', 'Click **Remove**', 'S9')
         self.caught('click **Remove**', 'click Remove', 'S9')
@@ -980,6 +1038,18 @@ class TheChecksCanFail(unittest.TestCase):
         self.assertTrue(any('R4' in p for p in self.damaged(f'{size:,} bytes', f'{size + 1:,} bytes')))
         city = package_size('sky-city')
         self.assertTrue(any('R4' in p for p in self.damaged(f'`packages/sky-city.stheme` is {city:,} bytes', f'`packages/sky-city.stheme` is {city + 1:,} bytes')))
+
+    def test_the_12_hour_text_changed(self):
+        def r(code, old, new):
+            return any(code in p for p in self.damaged(old, new))
+        size = package_size('sky-city-12h')
+        self.assertTrue(r('R4', f'{size:,} bytes', f'{size + 1:,} bytes'))
+        self.assertTrue(r('R23', f'{COLD_PRINTED} or lower', f'{COLD_PRINTED - 1} or lower'))
+        self.assertTrue(r('R23', 'The 12-hour packages have one layer more each', 'The 12-hour packages have the same layers'))
+        self.assertTrue(r('R23', 'were not measured on a device yet', 'were measured on a device'))
+        self.assertTrue(r('R23', '`--small 11`', '`--small 12`'))
+        self.assertTrue(r('R23', 'hinting and kerning', 'nothing'))
+        self.assertTrue(r('R10', '2,584 B', '2,512 B'))
 
     def test_a_missing_field(self):
         self.assertTrue(any('R3' in p for p in self.damaged('| `w.mid` | `current.cloud_cover_mid` |', '| `w.mid` | `current.cloud_cover_low` |')))
@@ -1295,7 +1365,7 @@ class AgainstSmalltvMod(unittest.TestCase):
         self.assertIn('It is the time\nsince the source\'s last successful fetch, in whole minutes', docs)
 
     def test_the_memory_numbers(self):
-        done = subprocess.run(['sh', str(HERE / 'check_memory.sh'), 'packages/sky-hills.stheme', 'packages/sky-city.stheme'], cwd=ROOT,
+        done = subprocess.run(['sh', str(HERE / 'check_memory.sh')] + [f'packages/{name}.stheme' for name in PACKAGES], cwd=ROOT,
                               capture_output=True, text=True, env=dict(os.environ, SMALLTV_MOD=MOD))
         self.assertEqual(done.returncode, 0, done.stdout[-600:] + done.stderr[-600:])
         for theme, (adds, leaves, free) in HOST_MEMORY.items():

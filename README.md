@@ -17,12 +17,15 @@ Two weather themes for the **GeekMagic SmallTV** with the [smalltv-mod](https://
 - The temperature now, the high and low of the day, and the rain in mm
 - Sun, clouds, fog, rain, snow, thunderstorms and wind, as they are at your place
 - At night: stars, the moon in about its real phase, and lit windows in Sky City
+- A 24-hour clock, or a 12-hour clock with AM and PM
+
+![Sky City with the 12-hour clock](pictures/sky-city/12-hour-clock.png)
 
 ## Install
 
 You need smalltv-mod **3.19.0** or newer. The "lean" version of the firmware cannot show themes.
 
-1. Download **one** theme from the [Releases page](https://github.com/sanerdemirel/smalltv-sky-themes/releases/latest): `sky-hills.stheme` or `sky-city.stheme`. The SmallTV Ultra has no room for both.
+1. Download **one** file from the [Releases page](https://github.com/sanerdemirel/smalltv-sky-themes/releases/latest). For a 24-hour clock: `sky-hills.stheme` or `sky-city.stheme`. For a 12-hour clock: `sky-hills-12h.stheme` or `sky-city-12h.stheme`. The SmallTV Ultra has room for one only.
 2. Open the web page of your TV and go to **Display**. Under **Clock & night mode**, set your **Timezone** and your **Device location**, then click **Save settings**.
 3. Under **Theme clocks**, choose the file and click **Install .stheme**.
 4. Choose the theme in the list, tick **Send the device location to api.open-meteo.com** and click **Use theme**.
@@ -34,6 +37,8 @@ The weather appears within a few minutes. If it does not, close the web page of 
 **Want the other theme?** Switch to another clock, remove the first theme, then install the second.
 
 **Update to a newer version of a theme?** Switch to another clock, click **Remove**, install the new file as above, and tick the box again. The TV asks again after every new install.
+
+**Change between 24 and 12 hours?** That is another file of the same theme. Switch to another clock in the list, click **Remove**, install the other file and tick the box again.
 
 ## What the weather pictures mean
 
@@ -94,7 +99,7 @@ The TV sends your location to the weather service Open-Meteo, rounded to about 1
 ## Credits and licence
 
 - Weather data by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Their free service is for non-commercial use.
-- Font: Arvo Bold by Anton Koovit, [SIL Open Font License](generator/fonts/OFL-arvo.txt).
+- Font: Arvo Bold by Anton Koovit, [SIL Open Font License](generator/fonts/OFL-arvo.txt). The 12-hour clock uses a changed copy of it, called Sky Clock, for the time.
 - The themes: © sanerdemirel, [CC BY-NC 4.0](LICENSE). You may share and change them with credit, but not use them commercially. To ask about commercial use, open an issue.
 
 Want to change the themes or build them yourself? See the [technical details](TECHNICAL.md).

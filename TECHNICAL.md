@@ -19,13 +19,14 @@ The pictures are drawn by the firmware's own renderer from the packages, with ma
 - **Fog** is drawn in front of the strip. When the weather model says the middle cloud layer covers less than half of the sky, the sun or the moon still shines through the fog. Otherwise the sky turns grey. Showers follow the same rule: blue sky with little middle cloud, grey sky with a lot (the sun or the moon peeks over the grey).
 - **Wind.** Pale streaks cross the sky above 19.5 km/h and move faster from 39 km/h. The pines (hills) or the antennas (city) sway, and the windsock (hills) or the flag (city) flies.
 - **Text** on the strip, in the font Arvo Bold: the time, the date with the week number, the temperature, the day's high and low, and the rain in mm.
+- **12-hour clock.** Each theme has a second package, `sky-hills-12h` or `sky-city-12h`, whose time reads for example `10:08 AM`, with AM and PM small and raised. While the day's high is -10 or lower, AM/PM is a little smaller, so that it does not touch the high and low.
 - **A stale-data marker.** If no weather fetch has worked for 30 minutes, a soft bar sweeps over the strip. It also shows from the start until the first fetch has worked. The firmware counts the age of the data in minutes. With a fetch every 10 minutes, 30 minutes are three fetches in a row that did not work.
 
 The seven scenes in the pictures are: `partly-cloudy-day`, `clear-night`, `rain`, `snow`, `thunder`, `fog` and `windy-day`. Each is an animated GIF in `pictures/sky-hills/` and `pictures/sky-city/`; the [README](README.md) shows four of them.
 
 ## Requirements
 
-- **Firmware:** smalltv-mod **3.19.0** or later for the packages in `packages/`, because they take the place from the TV's own location setting (a data source with `"location": true`). An older firmware refuses them with `data[0].location: unknown field`. A package with a place written in (see [Older firmware](#older-firmware-a-place-of-your-own)) runs from **3.17.0** on, the first release that allows **40 layers** by default: Sky Hills has 35 layers and Sky City has 36. The lean ESP8266 image (`smalltv_lean`) has no theme engine and cannot run them.
+- **Firmware:** smalltv-mod **3.19.0** or later for the packages in `packages/`, because they take the place from the TV's own location setting (a data source with `"location": true`). An older firmware refuses them with `data[0].location: unknown field`. A package with a place written in (see [Older firmware](#older-firmware-a-place-of-your-own)) runs from **3.17.0** on, the first release that allows **40 layers** by default: Sky Hills has 35 layers and Sky City has 36. The 12-hour packages have one layer more each. The lean ESP8266 image (`smalltv_lean`) has no theme engine and cannot run them.
 - **Storage:** free room on the TV for one package of about half a megabyte (see [Memory and storage](#memory-and-storage)).
 - **Network:** the TV must reach `api.open-meteo.com` over plain `http://`. No account and no key.
 - **Location and timezone:** both set on the TV's web page (see [Set your place](#set-your-place)).
@@ -33,11 +34,11 @@ The seven scenes in the pictures are: `partly-cloudy-day`, `clear-night`, `rain`
 
 ## Install or update a theme
 
-The install steps are in the [README](README.md#install). Both themes are on GitHub at https://github.com/sanerdemirel/smalltv-sky-themes. The packages are `packages/sky-hills.stheme` and `packages/sky-city.stheme` (open the file on GitHub, then **Download raw file**), or the files of the Releases page. Take one of them, not both: the TV does not have room for two.
+The install steps are in the [README](README.md#install). Both themes are on GitHub at https://github.com/sanerdemirel/smalltv-sky-themes. The packages are `packages/sky-hills.stheme` and `packages/sky-city.stheme` with a 24-hour clock, and `packages/sky-hills-12h.stheme` and `packages/sky-city-12h.stheme` with a 12-hour clock (open the file on GitHub, then **Download raw file**), or the files of the Releases page. Take one of them only: the TV does not have room for two.
 
 The web page of the TV is `http://` and the address of the TV on your network, which your router shows. The theme stays after a restart.
 
-**Update a theme.** A new version of a theme has the same ID as the old one (`sky-hills` or `sky-city`; a package with a place of your own has the same ID), and the TV installs an ID only once. An install of an ID that is there ends with `Theme ID already installed; remove it or use a new ID`. So remove the old package first. A theme that is selected cannot be removed: the TV says `Switch away from theme mode or untick it in the carousel before removing this theme`, so choose another clock first. The old and the new package do not fit together in the storage either. Both the removal and the install switch the tick for the location off, with the same host or with other ones, so the box is ticked again after every install. A factory reset switches it off too.
+**Update a theme.** A new version of a theme has the same ID as the old one (`sky-hills` or `sky-city`; a package with a place of your own has the same ID, and so has the package with the other clock), and the TV installs an ID only once. So a change of the clock is made in the same way as an update. An install of an ID that is there ends with `Theme ID already installed; remove it or use a new ID`. So remove the old package first. A theme that is selected cannot be removed: the TV says `Switch away from theme mode or untick it in the carousel before removing this theme`, so choose another clock first. The old and the new package do not fit together in the storage either. Both the removal and the install switch the tick for the location off, with the same host or with other ones, so the box is ticked again after every install. A factory reset switches it off too.
 
 ## Set your place
 
@@ -123,18 +124,18 @@ With that place the weather URL is 190 bytes. The weather is always that of the 
 python3 generator/build.py --lat 48.9 --lon 2.4 --out my-packages
 ```
 
-This is the build line of [Build it yourself](#build-it-yourself) with the place added, so it needs everything installed there first. It writes the two packages, with that place in the URLs, into `my-packages/packages/` (without `--out` it writes over the packages of this repository). Then install one of them as in the [README](README.md#install); there is no box to tick. More than 4 decimals are refused.
+This is the build line of [Build it yourself](#build-it-yourself) with the place added, so it needs everything installed there first. It writes the four packages, with that place in the URLs, into `my-packages/packages/` (without `--out` it writes over the packages of this repository). Then install one of them as in the [README](README.md#install); there is no box to tick. More than 4 decimals are refused.
 
-**2. Edit and repack.** In both `data[].url` values of `sky-hills/theme.json` (or `sky-city/theme.json`) change `{lat}` and `{lon}` to numbers, and delete `"location": true` from both data sources (the firmware refuses that key in a source that has no placeholder). Then pack the folder with the packer of smalltv-mod. In the smalltv-mod checkout: `python3 tools/smalltv_theme.py build /path/to/sky-hills my-sky-hills.stheme`.
+**2. Edit and repack.** In both `data[].url` values of `sky-hills/theme.json` (or `sky-city/theme.json`) change `{lat}` and `{lon}` to numbers, and delete `"location": true` from both data sources (the firmware refuses that key in a source that has no placeholder). Then pack the folder with the packer of smalltv-mod. In the smalltv-mod checkout: `python3 tools/smalltv_theme.py build /path/to/sky-hills my-sky-hills.stheme`. This way is for the 24-hour packages: the 12-hour ones have no source folder.
 
 **The 200-byte limit.** The firmware accepts a data URL of at most 200 bytes. With `timezone=auto` every place on earth fits, even with 4 decimals (199 bytes at most). A named timezone adds its length minus 4 and may not fit: with London's coordinates `Europe/London` gives 199 bytes and `America/Argentina/Buenos_Aires` gives 216, which is too long. So leave `timezone=auto` unless you need a name. `generator/build.py` refuses a URL that is too long and writes nothing.
 
 ## Memory and storage
 
-- **Storage, in numbers:** `packages/sky-hills.stheme` is 533,938 bytes (521 KiB) and `packages/sky-city.stheme` is 521,013 bytes (509 KiB). A package may be 3 MiB at most. The ESP8266 keeps its files in an area of 1 MB; about 819 KB of it was free next to the bundled themes (measured on a SmallTV Ultra). Each package fits; both together do not, so remove one before you install the other.
+- **Storage, in numbers:** `packages/sky-hills.stheme` is 533,938 bytes (521 KiB) and `packages/sky-city.stheme` is 521,013 bytes (509 KiB). With the 12-hour clock, `packages/sky-hills-12h.stheme` is 539,638 bytes (527 KiB) and `packages/sky-city-12h.stheme` is 526,713 bytes (514 KiB). A package may be 3 MiB at most. The ESP8266 keeps its files in an area of 1 MB; about 819 KB of it was free next to the bundled themes (measured on a SmallTV Ultra). Each package fits; both together do not, so remove one before you install the other.
 - **Memory, on a device:** measured on a SmallTV Ultra (ESP8266) with the official release 3.19.0 and Sky City 1.1.0, with the web page closed. About 10.7 KB of heap is free while the theme runs. In 21 hours the lowest free heap was 8,120 B and the lowest largest free block 5,200 B, no fetch was refused, and the TV did not restart.
 - **Loop stack, on a device:** with the official release 3.19.0 and Sky City, the lowest free loop stack (`contstk` in `/api/status`) was 880 of 4,096 bytes in 48 hours without a restart.
-- **Memory, on the host:** the host check of smalltv-mod (32-bit with the sizes of the device, not a measurement on a device) says the engine adds 2,440 B to the heap when it builds Sky Hills and 2,512 B when it builds Sky City, which is what its estimate says. The check that runs before the build leaves 9,448 B above its reserve of 5,120 B for Sky Hills when 11,888 B are free, and 9,208 B for Sky City when 11,720 B are free.
+- **Memory, on the host:** the host check of smalltv-mod (32-bit with the sizes of the device, not a measurement on a device) says the engine adds 2,440 B to the heap when it builds Sky Hills and 2,512 B when it builds Sky City, which is what its estimate says. The check that runs before the build leaves 9,448 B above its reserve of 5,120 B for Sky Hills when 11,888 B are free, and 9,208 B for Sky City when 11,720 B are free. For the 12-hour packages the engine adds 2,512 B (Sky Hills) and 2,584 B (Sky City), and the check leaves 8,936 B when 11,448 B are free and 8,664 B when 11,248 B are free.
 
 ## Known limits and open questions
 
@@ -143,6 +144,7 @@ This is the build line of [Build it yourself](#build-it-yourself) with the place
 - **The 5 seconds after the tick** are what the firmware's documentation and code say (`SkipRecheckMs`, 5000 ms). They were not measured on a device.
 - **The loop stack.** Its lowest value is under [Memory and storage](#memory-and-storage). What sets this low is not known.
 - **Sky Hills was not measured** on a device with release 3.19.0. It has one layer fewer than Sky City, which the host check counts as 72 B less.
+- **The 12-hour packages** were not measured on a device yet: their memory numbers are those of the host check.
 - **Other units** (Fahrenheit, mph) were not tested. Wrong wind states are to be expected.
 
 ## Build it yourself
@@ -166,7 +168,15 @@ python3 generator/build.py
 
 On a system where `pip` refuses to install into the system Python, make a virtual environment first (`python3 -m venv .venv && . .venv/bin/activate`). The same lines, in the same order, are in `.github/workflows/tests.yml`, which runs on every push and checks out the same tag of smalltv-mod.
 
-That rewrites `sky-hills/`, `sky-city/` and `packages/` (the two packages that take the place from the TV), and prints the size, the layers and the show rules of each package. Building twice gives the same bytes. `--lat` and `--lon` build the two packages with a place of your own written in (see [Older firmware](#older-firmware-a-place-of-your-own)), `--urls-from theme.json` copies the two URLs from another theme, and `--folders-only` draws the folders without a checkout of smalltv-mod.
+That rewrites `sky-hills/`, `sky-city/` and `packages/` (the four packages that take the place from the TV), and prints the size, the layers and the show rules of each package. The folders of the 12-hour packages are made in a temporary folder and not kept. Building twice gives the same bytes. `--lat` and `--lon` build the four packages with a place of your own written in (see [Older firmware](#older-firmware-a-place-of-your-own)), `--urls-from theme.json` copies the two URLs from another theme, and `--folders-only` draws the folders without a checkout of smalltv-mod.
+
+**The fonts of the 12-hour clock** are in the repository: `SkyClock-Bold.ttf` (AM/PM 14 px) and `SkyClock11-Bold.ttf` (AM/PM 11 px), both in `generator/fonts/`. To make them again from Arvo Bold, run `generator/make_clock_font.py` once as it is and once with `--small 11`. It needs fontTools (`pip install fonttools`; the files were made with 4.69.1), which neither the build nor the tests need:
+
+```sh
+pip install fonttools==4.69.1
+python3 generator/make_clock_font.py
+python3 generator/make_clock_font.py --small 11
+```
 
 ## Run the tests
 
@@ -191,9 +201,9 @@ Two more checks are optional:
 | Path | What it is |
 | --- | --- |
 | `sky-hills/`, `sky-city/` | The theme source folders: `theme.json`, pictures and fonts. Pack one with the packer of smalltv-mod. |
-| `packages/` | The two finished packages, `sky-hills.stheme` and `sky-city.stheme`. They take the place from the TV. |
+| `packages/` | The four finished packages: `sky-hills.stheme` and `sky-city.stheme`, and the same with a 12-hour clock, `sky-hills-12h.stheme` and `sky-city-12h.stheme`. They take the place from the TV. |
 | `generator/` | The generator: `layout.py` has the numbers, `theme_json.py` the manifest, the other files draw the pictures. `build.py` builds everything. |
-| `generator/fonts/` | Arvo Bold and its licence. |
+| `generator/fonts/` | Arvo Bold, its licence, and the two changed copies for the 12-hour clock. |
 | `generator/art/moon/` | The eight pictures of the moon's phases. |
 | `tests/` | The tests. |
 | `pictures/` | The pictures of the README and of this page, one folder per theme. |
@@ -202,5 +212,5 @@ Two more checks are optional:
 ## Credits and licence
 
 - **Weather data:** [Weather data by Open-Meteo.com](https://open-meteo.com/). The data is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the free API is for **non-commercial use** only (their terms say private and non-profit use without subscriptions or advertising qualifies). Their licence asks for a link to Open-Meteo wherever its data is shown, and for credit and an indication of changes. The screen cannot show a link, so the [README](README.md) is the credit.
-- **Font:** Arvo Bold, copyright (c) 2010-2013 Anton Koovit, SIL Open Font License 1.1 (`generator/fonts/OFL-arvo.txt`, and a copy in each theme folder). The font file is the one of [Google Fonts](https://github.com/google/fonts/tree/main/ofl/arvo), unchanged. A package holds only the glyphs it uses, in compiled form; they are under the same licence, and the `author` of the package names the font and the licence.
+- **Font:** Arvo Bold, copyright (c) 2010-2013 Anton Koovit, SIL Open Font License 1.1 (`generator/fonts/OFL-arvo.txt`, and a copy in each theme folder). The font file `Arvo-Bold.ttf` is the one of [Google Fonts](https://github.com/google/fonts/tree/main/ofl/arvo), unchanged. The time of the 12-hour packages is made from two changed copies under the same licence, which carry another name, "Sky Clock" ("Arvo" is a Reserved Font Name): A, M and P are made small and raised (14 px, and 11 px in the second file, at the 45 px of the time), the space is narrow, and hinting and kerning are removed. A package holds only the glyphs it uses, in compiled form; they are under the same licence, and the `author` of the package names the font and the licence.
 - **Themes (pictures, layout, generator):** copyright sanerdemirel, licensed under **CC BY-NC 4.0**: share and adapt with credit, not for commercial use. See [`LICENSE`](LICENSE). Commercial use needs the author's permission. Open an issue in this repository that says you would like to ask about commercial use. I will then suggest a private way to talk.

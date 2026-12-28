@@ -17,7 +17,7 @@ Checked here, for both themes:
      and writes nothing; `--urls-from` copies the two URLs of a finished theme.json
   D5 TECHNICAL.md shows the URL of the default build as it is, the URL of a fixed place, and names the same sun value; the short
      README.md shows no URL at all
-  D6 the version of both themes is 1.1.0
+  D6 the version of both themes is 1.2.0
   D7 the weather is fetched every 600 s (10 minutes), the daily values every 3600 s; the stale wipe (30 minutes) is three fetches
 
 Usage: python3 tests/test_defaults.py        (needs Pillow)
@@ -146,10 +146,10 @@ class DefaultUrls(unittest.TestCase):
             self.assertEqual(wipe['show'], [{'source': 'w.age', 'in': [[30, None]], 'missing': True}], variant)
             self.assertEqual(30 * 60 // sources(manifest)['w']['interval'], 3, variant)
 
-    def test_d6_the_version_is_1_1_0(self):
-        self.assertEqual(theme_json.VERSION, '1.1.0')
+    def test_d6_the_version_is_1_2_0(self):
+        self.assertEqual(theme_json.VERSION, '1.2.0')
         for variant in ('hills', 'city'):
-            self.assertEqual(built(variant)['theme']['version'], '1.1.0')
+            self.assertEqual(built(variant)['theme']['version'], '1.2.0')
 
     def test_d3_the_sun_value(self):
         for variant in ('hills', 'city'):

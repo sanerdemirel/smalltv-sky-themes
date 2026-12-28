@@ -82,7 +82,10 @@ DEFAULT_URL_W, DEFAULT_URL_D = weather_urls()
 # is the one place a package has for it (a package holds only the compiled glyphs, not the font file or its licence text).
 NAMES = {'hills': ('sky-hills', 'Sky Hills'), 'city': ('sky-city', 'Sky City')}
 AUTHOR = 'sanerdemirel (font: Arvo Bold, SIL OFL 1.1)'
-VERSION = '1.1.0'
+VERSION = '1.2.0'
+# The packages with a 12-hour clock have the same ID as the 24-hour ones (a TV has room for one package only, so changing
+# between them works like an update) and this behind the name.
+NAME_12 = ' 12h'
 
 # How often the TV fetches each data source, in seconds: the weather every 10 minutes, the day's high and low every hour. The
 # stale-data wipe (STALE_MINUTES) shows after 30 minutes without a working fetch, which is three fetches of the weather.
@@ -251,6 +254,15 @@ def layers(strip_y, boxes, plan=wind_art.DEFAULT_PLAN, showers=None, top_light=N
     return out
 
 
+def time_layers_12(time):
+    """The two time layers of a 12-hour package, made from the 24-hour one: the same place and colour, the text with AM/PM.
+    Exactly one is drawn: "time-cold" (11 px AM/PM) while the day's high prints as -10 or lower, else "time" (14 px), also
+    with no high (layout.COLD_HIGH)."""
+    usual = dict(time, value=layout.TIME_12, show=[rule('d.hi', [[layout.ABOVE_COLD_HIGH, None]], missing=True)])
+    cold = dict(time, id='time-cold', value=layout.TIME_12, font=layout.COLD_FONT, show=[rule('d.hi', [[None, layout.COLD_HIGH]])])
+    return [usual, cold]
+
+
 def data_source(id_, interval, url, fields):
     """One data source. A URL that takes its place from the TV ({lat} and {lon}) gets "location": true, which the firmware needs for
     the two placeholders; a URL with a place written in has no such key (a firmware from before the feature refuses the key)."""
@@ -261,10 +273,20 @@ def data_source(id_, interval, url, fields):
     return source
 
 
-def manifest(variant, strip_y, boxes, url_w=DEFAULT_URL_W, url_d=DEFAULT_URL_D, plan=wind_art.DEFAULT_PLAN, showers=None, top_light=None, peek=None, lights=None):
+def manifest(variant, strip_y, boxes, url_w=DEFAULT_URL_W, url_d=DEFAULT_URL_D, plan=wind_art.DEFAULT_PLAN, showers=None, top_light=None, peek=None, lights=None,
+             clock=24):
+    """`clock`: 24 (the default) or 12. The 12-hour manifest differs in the name and in the time: two time layers in the place
+    of the one (time_layers_12)."""
+    if clock not in (12, 24):
+        raise ValueError(f'clock must be 12 or 24 (got {clock!r})')
     id_, name = NAMES[variant]
     top_light = layout.TOP_LIGHT if top_light is None else top_light
     url_w = with_mid(url_w)
+    built = layers(strip_y, boxes, plan, showers, top_light, peek, lights)
+    if clock == 12:
+        name += NAME_12
+        at = [layer['id'] for layer in built].index('time')
+        built[at:at + 1] = time_layers_12(built[at])
     return {
         'spec': 2,
         'theme': {'id': id_, 'name': name, 'author': AUTHOR, 'version': VERSION},
@@ -282,7 +304,7 @@ def manifest(variant, strip_y, boxes, url_w=DEFAULT_URL_W, url_d=DEFAULT_URL_D, 
                 {'id': 'hi', 'path': 'daily.temperature_2m_max.0', 'decimals': 0},
                 {'id': 'lo', 'path': 'daily.temperature_2m_min.0', 'decimals': 0}]),
         ],
-        'layers': layers(strip_y, boxes, plan, showers, top_light, peek, lights),
+        'layers': built,
     }
 
 

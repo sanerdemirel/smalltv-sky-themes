@@ -6,7 +6,7 @@
 #         packer, the renderer or its font tool also need SMALLTV_MOD; they are skipped, and said so, without it.
 # cpp     the logic test (test_logic_sky.cpp) built with the firmware's own theme engine of smalltv-mod, at the layer limit of the
 #         firmware (40), once with doubles and once with floats as the device has them.
-# memory  the heap check of the two packages in packages/ (check_memory.sh; it needs a compiler that can build 32-bit programs)
+# memory  the heap check of the four packages in packages/ (check_memory.sh; it needs a compiler that can build 32-bit programs)
 # all     the three (the default)
 #
 # SMALLTV_MOD names a checkout of smalltv-mod at v3.19.0 or later: the 40-layer limit and the device location in a data URL (a source with
@@ -32,16 +32,22 @@ if [ "$mode" = py ] || [ "$mode" = all ]; then
   echo "== test_theme (sky-hills, sky-city)"
   python3 -W ignore tests/test_theme.py sky-hills sky-city
   if [ -n "$mod" ]; then
+    echo "== test_clock_font"
+    python3 -W ignore tests/test_clock_font.py
     echo "== test_art"
     python3 -W ignore tests/test_art.py sky-hills sky-city
     echo "== test_fit"
     python3 -W ignore tests/test_fit.py sky-hills sky-city
+    echo "== test_fit12"
+    python3 -W ignore tests/test_fit12.py
     echo "== test_device_place"
     python3 -W ignore tests/test_device_place.py
     echo "== test_build"
     python3 -W ignore tests/test_build.py
+    echo "== test_clock12"
+    python3 -W ignore tests/test_clock12.py
   else
-    echo "SKIPPED test_art, test_fit, test_device_place and test_build: they need SMALLTV_MOD"
+    echo "SKIPPED test_clock_font, test_art, test_fit, test_fit12, test_device_place, test_build and test_clock12: they need SMALLTV_MOD"
   fi
 fi
 
@@ -68,10 +74,21 @@ if [ "$mode" = cpp ] || [ "$mode" = all ]; then
     echo "float build:"
     "$tmp/logic-float" "$top/$theme/theme.json" "$sun" "$showers"
   done
+  # The 12-hour packages have no source folder: their manifests are made here, and the engine says what the time reads and
+  # which of the two time layers it draws (with floats too: the rule compares the fetched high as the device does).
+  c++ $flags "$top/tests/test_time12.cpp" "$tmp/engine.o" -o "$tmp/time12"
+  c++ $flags -DARDUINOJSON_USE_DOUBLE=0 "$top/tests/test_time12.cpp" "$tmp/engine-float.o" -o "$tmp/time12-float"
+  for variant in hills city; do
+    python3 -W ignore -c "import sys; sys.path.insert(0, '$top/generator'); import make_assets; make_assets.make('$variant', '$tmp/sky-$variant-12h', clock=12)"
+    echo "12-hour time: sky-$variant"
+    "$tmp/time12" "$tmp/sky-$variant-12h/theme.json"
+    echo "float build:"
+    "$tmp/time12-float" "$tmp/sky-$variant-12h/theme.json"
+  done
   cd "$top"
 fi
 
 if [ "$mode" = memory ] || [ "$mode" = all ]; then
-  sh tests/check_memory.sh packages/sky-hills.stheme packages/sky-city.stheme
+  sh tests/check_memory.sh packages/sky-hills.stheme packages/sky-city.stheme packages/sky-hills-12h.stheme packages/sky-city-12h.stheme
 fi
 echo "sky tests done ($mode)"
