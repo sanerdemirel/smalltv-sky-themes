@@ -5,8 +5,8 @@ A build that asked a made-up host would show the "no data" colour on the device,
 Checked here, for both themes:
   D1 the data host of the default build is api.open-meteo.com, plain http, and each data URL is at most 200 bytes (the
      firmware refuses longer ones); with the place filled in for the worst case it is still at most 200 bytes. The firmware
-     fills in 2 decimals (-90.00 and -180.00: 6 and 7 bytes, so 195 and 145 bytes); the generator also checks with 4 decimals
-     (8 and 9 bytes), which is stricter and not what the firmware sends
+     fills in 2 decimals (-90.00 and -180.00: 6 and 7 bytes, so 195 and 145 bytes), and the generator counts the same; the
+     addresses of the default build still fit with 4 decimals (8 and 9 bytes), which is not what the firmware sends
   D2 the default build takes the place from the TV: both URLs have latitude={lat}&longitude={lon} and both data sources
      have "location": true; London (51.5 and -0.1, one decimal, nothing more precise anywhere) is the example place of
      a build with --lat and --lon, and a build with a place of its own has no placeholder and no "location" key at all
@@ -90,7 +90,7 @@ class DefaultUrls(unittest.TestCase):
                 self.assertEqual(len(filled.encode('utf-8')), expected[source['id']], (variant, source['id']))
                 self.assertLessEqual(len(source['url'].encode('utf-8')), 200 - (6 + 7) + 10, (variant, source['id']))
 
-    def test_d1_the_generator_also_checks_with_four_decimals(self):
+    def test_d1_the_default_addresses_also_fit_with_four_decimals(self):
         # A stricter margin than the firmware needs (8 and 9 bytes instead of 6 and 7): it also holds for an engine that counts so.
         for variant in ('hills', 'city'):
             for source in built(variant)['data']:

@@ -1,0 +1,11 @@
+Open-Meteo's replies for London (the example place, latitude 51.5 and longitude -0.1), each address read ONCE on 29 December 2026
+over plain http, for test_units.cpp and test_units.py. The only change: the service answers with the coordinates of its grid point,
+and these two numbers are set back to 51.5 and -0.1 (so no other coordinate is in the repository).
+
+file              bytes as received   address (after latitude=51.5&longitude=-0.1&)
+w-mm              538                 current=weather_code,is_day,wind_speed_10m,precipitation,terrestrial_radiation,cloud_cover_mid
+w-inch            541                 the same and &precipitation_unit=inch
+d-celsius         511                 daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&current=temperature_2m
+d-fahrenheit      512                 the same and &temperature_unit=fahrenheit
+standard-w        593                 current=temperature_2m,(the values of w-mm)&timezone=auto
+standard-d        358                 daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto

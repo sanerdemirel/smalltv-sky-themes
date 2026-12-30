@@ -8,6 +8,10 @@
 // as a reply of the weather service: exactly one of the two is drawn, and it is "time-cold" exactly while the line prints
 // -10 or lower. With no high (before the first fetch) it is "time".
 //
+// A kind in °F (second argument "fahrenheit"): the fetched high is in °F, so the same rule follows what is printed, and
+// "time-cold" also takes over while the line prints 100 or higher (a three-digit high reaches into AM/PM too). Swept up to
+// 130.0.
+//
 // Run it with tests/run.sh (it builds this file with the engine of smalltv-mod and makes the 12-hour folders).
 #include "ThemeEngine.h"
 #include <ArduinoJson.h>
@@ -23,10 +27,11 @@ using namespace smalltv;
 static int failures = 0, checks = 0;
 
 int main(int argc, char** argv) {
-  if (argc != 2) {
-    fprintf(stderr, "usage: %s theme.json\n", argv[0]);
+  if (argc < 2 || argc > 3 || (argc == 3 && std::string(argv[2]) != "fahrenheit")) {
+    fprintf(stderr, "usage: %s theme.json [fahrenheit]\n", argv[0]);
     return 2;
   }
+  const bool fahrenheit = argc == 3;
   std::ifstream file(argv[1]);
   std::stringstream text;
   text << file.rdbuf();
@@ -121,18 +126,28 @@ int main(int argc, char** argv) {
       ++failures;
       return got;
     }
-    expect(got.time, high <= -10 ? "time-cold" : "time", "high " + raw + " (the line reads " + got.line + "), layer drawn");
+    const bool small = high <= -10 || (fahrenheit && high >= 100);
+    expect(got.time, small ? "time-cold" : "time", "high " + raw + " (the line reads " + got.line + "), layer drawn");
     return got;
   };
-  int swept = 0, coldTenths = 0;
-  std::string warmestCold;
-  for (int tenth = -600; tenth <= 600; ++tenth) {
+  const int top = fahrenheit ? 1300 : 600;
+  int swept = 0, coldTenths = 0, hotTenths = 0;
+  std::string warmestCold, coolestHot;
+  for (int tenth = -600; tenth <= top; ++tenth) {
     char raw[16];
     snprintf(raw, sizeof(raw), "%s%d.%d", tenth < 0 ? "-" : "", std::abs(tenth) / 10, std::abs(tenth) % 10);
     const Drawn got = follows(raw);
     ++swept;
-    if (got.time == "time-cold") { ++coldTenths; warmestCold = raw; }
+    if (got.time != "time-cold") continue;
+    if (tenth < 0) { ++coldTenths; warmestCold = raw; }
+    else if (!hotTenths++) coolestHot = raw;
   }
+  // Both sides of the hot step (in °C no real place gets there, and the rule of those kinds has no such step).
+  if (fahrenheit) {
+    expect(follows("99.5").line, "100/-70", "high 99.5, the line");
+    expect(follows("99.4").line, "99/-70", "high 99.4, the line");
+  }
+  for (const char* raw : {"99.45", "99.49", "99.499", "99.4999", "99.51", "99.55", "100", "99", "122"}) follows(raw);
   // Both sides of the step, and values with more decimals than the weather service sends.
   expect(follows("-9.5").line, "-10/-70", "high -9.5, the line");
   expect(follows("-9.4").line, "-9/-70", "high -9.4, the line");
@@ -144,8 +159,9 @@ int main(int argc, char** argv) {
   expect(drawn("{\"daily\":{\"temperature_2m_min\":[-30]}}", &noon).time, "time", "a low but no high, layer drawn");
   expect(drawn(reply("null"), &noon).time, "time", "high null, layer drawn");
   expect(drawn(reply("-20"), nullptr).time, "time-cold", "high -20 before the clock is set, layer drawn");
-  printf("sky 12-hour layers: %d tenths from -60.0 to 60.0, %d draw time-cold, the warmest of them %s\n",
-         swept, coldTenths, warmestCold.c_str());
+  printf("sky 12-hour layers: %d tenths from -60.0 to %d.0, %d draw time-cold at the cold end, the warmest of them %s\n",
+         swept, top / 10, coldTenths, warmestCold.c_str());
+  if (fahrenheit) printf("sky 12-hour layers: %d draw time-cold at the hot end, the coolest of them %s\n", hotTenths, coolestHot.c_str());
   printf("%s: sky 12-hour time, %d checks, %d failures\n", failures ? "FAIL" : "PASS", checks, failures);
   return failures ? 1 : 0;
 }

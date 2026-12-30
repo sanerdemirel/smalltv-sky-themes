@@ -56,6 +56,14 @@ COLD_FONT_FILE = 'SkyClock11-Bold.ttf'
 # hold (it compares floats), so there is no value for which both layers are drawn, or neither.
 COLD_HIGH = -9.5                # the cold layer: from this value down
 ABOVE_COLD_HIGH = -9.499999     # the usual layer: from this value up, and with no value
+# A kind in °F: the fetched high is in °F, so the rule above follows what is printed. A high that prints as 100 or higher
+# makes the line wide too, so the second layer takes over for it as well: a second range on the same rule. 99.5 prints "100".
+HOT_HIGH = 99.5                 # °F: the second layer from this value up
+BELOW_HOT_HIGH = 99.499992      # °F: the usual layer up to this value, the next float below 99.5
+# Even the 11 px AM/PM reaches into a line like "104/100". So a 12-hour kind in °F has its right column (temperature,
+# high/low, rain) 2 px further right than the other kinds: then at least 1 clear column is left, with every real pair, and 6
+# to the screen's edge (at least 4 are needed).
+RIGHT_X_12_FAHRENHEIT = 234
 # The fonts of a 12-hour package that differ from FONTS or are added to them: name -> (font file, size, glyphs).
 _CLOCK_GLYPHS = ' -0123456789:AMP'
 CLOCK_FONTS = {'sky-big': (CLOCK_FONT_FILE, BIG_SIZE, _CLOCK_GLYPHS), COLD_FONT: (COLD_FONT_FILE, BIG_SIZE, _CLOCK_GLYPHS)}

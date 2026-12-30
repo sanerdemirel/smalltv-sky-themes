@@ -4,6 +4,11 @@ and the place of the strip picture differ.
 The place the weather is asked for is written in ONE spot: weather_urls(), which builds both data URLs from a place, and the
 constants just below it. Nothing else in the generator knows the place or the host.
 
+A theme comes in kinds: a 24 or 12 hour clock, the temperature in °C or °F, the rain in mm or inch, each on its own. The kind
+with °C and mm has the two addresses it always had. A kind with °F or inch is "split" (is_split): °F and inch make the weather
+address longer than the firmware accepts, so the temperature is asked with the day's values (`d`, fetched as often as `w`) and
+the weather address loses `temperature_2m` and `timezone=auto` (none of its values is a value of a day).
+
 There are two kinds of place:
   - the TV's own: both URLs have {lat} and {lon}, and both data sources have "location": true. The firmware fills the two in at each
     fetch with the location set on the TV, after the owner has ticked the box for the theme (smalltv-mod, issue 211). This is the default.
@@ -18,19 +23,31 @@ import wind_art
 
 # The default place comes from the TV: the two placeholders of the firmware. The URL with them is 10 bytes shorter than a URL with
 # a place of two numbers of one decimal each, and the firmware counts {lat} as 6 bytes and {lon} as 7 (it sends 2 decimals: -90.00 and
-# -180.00; the saved location is not rounded). filled_with_worst_place() below checks with 4 decimals (8 and 9 bytes), which is stricter.
+# -180.00; the saved location is not rounded). url_size() below counts the same way.
 DEVICE_LATITUDE = '{lat}'
 DEVICE_LONGITUDE = '{lon}'
+LONGEST_LATITUDE = '-90.00'
+LONGEST_LONGITUDE = '-180.00'
 # The example place of a build with a place written in (--lat and --lon) is London, with ONE decimal: an example, not an exact place.
 DEFAULT_LATITUDE = '51.5'
 DEFAULT_LONGITUDE = '-0.1'
 FORECAST = 'http://api.open-meteo.com/v1/forecast'
 # The values of the weather source `w`, in the order of the manifest's fields. w.sun is the light at the top of the
 # atmosphere (terrestrial_radiation); a build with ground light asks for shortwave_radiation instead (with_ground_light).
-CURRENT_VALUES = ('temperature_2m,weather_code,is_day,wind_speed_10m,precipitation,terrestrial_radiation,cloud_cover_mid')
+TEMPERATURE_VALUE = 'temperature_2m'
+SKY_VALUES = 'weather_code,is_day,wind_speed_10m,precipitation,terrestrial_radiation,cloud_cover_mid'
+CURRENT_VALUES = f'{TEMPERATURE_VALUE},{SKY_VALUES}'
 DAILY_VALUES = 'temperature_2m_max,temperature_2m_min'
+FAHRENHEIT_PARAMETER = '&temperature_unit=fahrenheit'
+INCH_PARAMETER = '&precipitation_unit=inch'
+# The choices of a kind: what each adds to the name in the TV's list and to the file name. Only what differs from the standard
+# (24h, °C, mm) is named, in this order. These lines are the one place for the names.
+NAME_12 = ' 12h'
+CLOCKS = {24: ('', ''), 12: (NAME_12, '-12h')}
+TEMPERATURES = {'celsius': ('', ''), 'fahrenheit': (' F', '-fahrenheit')}
+RAINS = {'mm': ('', ''), 'inch': (' in', '-inch')}
 # A fixed place is a plain decimal number with at most 4 decimals (11 m): the firmware accepts a data URL of 200 bytes at most,
-# and with timezone=auto even -89.9999 and -179.9999 fit. (The place from the TV has 2 decimals, see above.)
+# and even -89.9999 and -179.9999 fit every kind (the longest, the day's values in °F, is then exactly 200 bytes).
 NUMBER = re.compile(r'-?[0-9]+(\.[0-9]{1,4})?')
 MAX_URL = 200
 
@@ -40,10 +57,55 @@ def takes_place_from_device(url):
     return DEVICE_LATITUDE in url or DEVICE_LONGITUDE in url
 
 
-def filled_with_worst_place(url):
-    """The URL for a longer place than the firmware ever sends (latitude -89.9999 and longitude -179.9999, 4 decimals, 8 and 9 bytes).
-    The firmware sends 2 decimals (-90.00 and -180.00, 6 and 7 bytes), so a URL that fits here fits there with room to spare."""
-    return url.replace(DEVICE_LATITUDE, '-89.9999').replace(DEVICE_LONGITUDE, '-179.9999')
+def url_size(url):
+    """The bytes of a data URL as the firmware counts them: {lat} and {lon} filled with the longest place it sends (6 and 7
+    bytes). A URL with a place written in has no placeholder and counts as it is."""
+    return len(url.replace(DEVICE_LATITUDE, LONGEST_LATITUDE).replace(DEVICE_LONGITUDE, LONGEST_LONGITUDE).encode('utf-8'))
+
+
+def check_url(url, latitude=DEVICE_LATITUDE, longitude=DEVICE_LONGITUDE):
+    """Raises ValueError when the firmware would refuse the URL as too long; with a place written in the message says what fits."""
+    size = url_size(url)
+    if size <= MAX_URL:
+        return
+    message = f'the data URL would be {size} bytes; the firmware accepts {MAX_URL} at most'
+    if (latitude, longitude) != (DEVICE_LATITUDE, DEVICE_LONGITUDE):
+        room = MAX_URL - (size - len(latitude) - len(longitude))
+        message += (f'. In this address the latitude and the longitude may have at most {room} characters together (a minus sign '
+                    'and a point count): write the place with fewer decimals')
+    raise ValueError(message)
+
+
+def check_units(temperature, rain):
+    if temperature not in TEMPERATURES:
+        raise ValueError(f'the temperature must be one of {", ".join(TEMPERATURES)} (got {temperature!r})')
+    if rain not in RAINS:
+        raise ValueError(f'the rain must be one of {", ".join(RAINS)} (got {rain!r})')
+
+
+def is_split(temperature, rain):
+    """True for the kinds with °F or inch: the temperature comes from the day's values, fetched as often as the weather."""
+    check_units(temperature, rain)
+    return (temperature, rain) != ('celsius', 'mm')
+
+
+def kinds():
+    """The eight kinds of a theme, the standard one first: (clock, temperature, rain)."""
+    return [(clock, temperature, rain) for clock in CLOCKS for temperature in TEMPERATURES for rain in RAINS]
+
+
+def marks(clock, temperature, rain):
+    """(what the kind adds to the name in the TV's list, what it adds to the file name)."""
+    if clock not in CLOCKS:
+        raise ValueError(f'clock must be 12 or 24 (got {clock!r})')
+    check_units(temperature, rain)
+    parts = (CLOCKS[clock], TEMPERATURES[temperature], RAINS[rain])
+    return ''.join(name for name, _ in parts), ''.join(file for _, file in parts)
+
+
+def file_stem(variant, clock=24, temperature='celsius', rain='mm'):
+    """The file name of a kind without its ending, for example sky-city-12h-fahrenheit-inch."""
+    return NAMES[variant][0] + marks(clock, temperature, rain)[1]
 
 
 def check_place(latitude, longitude):
@@ -62,17 +124,20 @@ def check_place(latitude, longitude):
             raise ValueError(f'{name} must be from -{limit} to {limit} (got {text})')
 
 
-def weather_urls(latitude=DEVICE_LATITUDE, longitude=DEVICE_LONGITUDE):
-    """(URL of the weather source `w`, URL of the daily source `d`) for a place given as text, like '51.5' and '-0.1'.
-    Without a place the URLs take it from the TV ({lat} and {lon}); the length is checked with the longest place filled in."""
+def weather_urls(latitude=DEVICE_LATITUDE, longitude=DEVICE_LONGITUDE, temperature='celsius', rain='mm'):
+    """(URL of the weather source `w`, URL of the daily source `d`) for a place given as text, like '51.5' and '-0.1', and the
+    units of a kind. Without a place the URLs take it from the TV ({lat} and {lon}); the length is checked as the firmware
+    counts it."""
+    split = is_split(temperature, rain)
     check_place(latitude, longitude)
     place = f'{FORECAST}?latitude={latitude}&longitude={longitude}'
-    urls = (f'{place}&current={CURRENT_VALUES}&timezone=auto',
-            f'{place}&daily={DAILY_VALUES}&forecast_days=1&timezone=auto')
-    for url in urls:
-        size = len(filled_with_worst_place(url).encode('utf-8'))
-        if size > MAX_URL:
-            raise ValueError(f'the data URL would be {size} bytes; the firmware accepts {MAX_URL} at most')
+    daily = f'{place}&daily={DAILY_VALUES}&forecast_days=1&timezone=auto'
+    if split:
+        urls = (f'{place}&current={SKY_VALUES}' + (INCH_PARAMETER if rain == 'inch' else ''),
+                f'{daily}&current={TEMPERATURE_VALUE}' + (FAHRENHEIT_PARAMETER if temperature == 'fahrenheit' else ''))
+    else:
+        urls = (f'{place}&current={CURRENT_VALUES}&timezone=auto', daily)
+    check_url(max(urls, key=url_size), latitude, longitude)
     return urls
 
 
@@ -83,15 +148,15 @@ DEFAULT_URL_W, DEFAULT_URL_D = weather_urls()
 NAMES = {'hills': ('sky-hills', 'Sky Hills'), 'city': ('sky-city', 'Sky City')}
 AUTHOR = 'sanerdemirel (font: Arvo Bold, SIL OFL 1.1)'
 VERSION = '1.2.0'
-# The packages with a 12-hour clock have the same ID as the 24-hour ones (a TV has room for one package only, so changing
-# between them works like an update) and this behind the name.
-NAME_12 = ' 12h'
+# All kinds of a theme have the same ID (a TV has room for one package only, so changing between them works like an update);
+# the name says which kind it is (marks).
 
-# How often the TV fetches each data source, in seconds: the weather every 10 minutes, the day's high and low every hour. The
-# stale-data wipe (STALE_MINUTES) shows after 30 minutes without a working fetch, which is three fetches of the weather.
+# How often the TV fetches each data source, in seconds: the weather every 10 minutes, the day's high and low every hour. In a
+# split kind the day's source carries the temperature too, so it is fetched like the weather. The stale-data wipe
+# (STALE_MINUTES) shows after 30 minutes without a working fetch, which is three fetches.
 WEATHER_INTERVAL = 600
 DAILY_INTERVAL = 3600
-STALE_MINUTES = 30      # the age (w.age, in minutes) from which the stale-data wipe shows; the wipe also shows while there is no age yet
+STALE_MINUTES = 30      # the age (<source>.age, in minutes) from which the stale-data wipe shows; also while there is no age yet
 
 def rule(source, ranges, **more):
     out = {'source': source, 'in': ranges}
@@ -254,13 +319,48 @@ def layers(strip_y, boxes, plan=wind_art.DEFAULT_PLAN, showers=None, top_light=N
     return out
 
 
-def time_layers_12(time):
+def time_layers_12(time, temperature='celsius'):
     """The two time layers of a 12-hour package, made from the 24-hour one: the same place and colour, the text with AM/PM.
     Exactly one is drawn: "time-cold" (11 px AM/PM) while the day's high prints as -10 or lower, else "time" (14 px), also
-    with no high (layout.COLD_HIGH)."""
-    usual = dict(time, value=layout.TIME_12, show=[rule('d.hi', [[layout.ABOVE_COLD_HIGH, None]], missing=True)])
-    cold = dict(time, id='time-cold', value=layout.TIME_12, font=layout.COLD_FONT, show=[rule('d.hi', [[None, layout.COLD_HIGH]])])
+    with no high (layout.COLD_HIGH). In °F "time-cold" also takes over while the high prints as 100 or higher
+    (layout.HOT_HIGH)."""
+    hot = temperature == 'fahrenheit'
+    usual = dict(time, value=layout.TIME_12,
+                 show=[rule('d.hi', [[layout.ABOVE_COLD_HIGH, layout.BELOW_HOT_HIGH if hot else None]], missing=True)])
+    narrow = [[None, layout.COLD_HIGH]] + ([[layout.HOT_HIGH, None]] if hot else [])
+    cold = dict(time, id='time-cold', value=layout.TIME_12, font=layout.COLD_FONT, show=[rule('d.hi', narrow)])
     return [usual, cold]
+
+
+def second_wipe():
+    """The stale wipe for the source of the day's values, a split kind's second source: the same picture in the same place.
+
+    A layer's show rules must ALL hold, so no rule can say "one source or the other": the first wipe keeps its rule on w.age,
+    and this one covers the case that is left, `d` stale while `w` is not, so the two are never drawn on top of each other. It
+    needs no show rule (a theme has 36 at most): it is moved off the screen by two bindings on the ages, which the firmware
+    gives in whole minutes. x follows d.age (30 and more: on the screen; less: right of it; no age yet: the layer's own x, on
+    the screen). y follows w.age (less than 30: on the strip; 30 and more, or no age yet, the layer's own y: under the screen,
+    and the first wipe is drawn)."""
+    _, top, width, height = layout.STALE_BOX
+    step = [STALE_MINUTES - 1, STALE_MINUTES]
+    return animation('stale-wipe-d', (0, 240, width, height), 'animations/stale-wipe', 6, 1,
+                     bind={'x': {'source': 'd.age', 'input': step, 'output': [240, 0]},
+                           'y': {'source': 'w.age', 'input': step, 'output': [top, 240]}})
+
+
+def with_units(built, clock, temperature, rain):
+    """The layers of a kind, made from those of the standard one: the sources of the texts, the unit of the rain and, in a split
+    kind, the second stale wipe. A 12-hour kind in °F has its right column further right (layout.RIGHT_X_12_FAHRENHEIT)."""
+    for layer in built:
+        if layer['id'] in ('temp', 'hilo', 'rain-mm') and (clock, temperature) == (12, 'fahrenheit'):
+            layer['x'] = layout.RIGHT_X_12_FAHRENHEIT
+        if layer['id'] == 'temp' and is_split(temperature, rain):
+            layer['value'] = '{d.temp}'
+        if layer['id'] == 'rain-mm' and rain == 'inch':
+            layer['value'] = '{w.rain}in'
+    if is_split(temperature, rain):
+        built.append(second_wipe())
+    return built
 
 
 def data_source(id_, interval, url, fields):
@@ -273,34 +373,40 @@ def data_source(id_, interval, url, fields):
     return source
 
 
-def manifest(variant, strip_y, boxes, url_w=DEFAULT_URL_W, url_d=DEFAULT_URL_D, plan=wind_art.DEFAULT_PLAN, showers=None, top_light=None, peek=None, lights=None,
-             clock=24):
+def manifest(variant, strip_y, boxes, url_w=None, url_d=None, plan=wind_art.DEFAULT_PLAN, showers=None, top_light=None, peek=None, lights=None,
+             clock=24, temperature='celsius', rain='mm'):
     """`clock`: 24 (the default) or 12. The 12-hour manifest differs in the name and in the time: two time layers in the place
-    of the one (time_layers_12)."""
-    if clock not in (12, 24):
-        raise ValueError(f'clock must be 12 or 24 (got {clock!r})')
+    of the one (time_layers_12). `temperature` ('celsius' or 'fahrenheit') and `rain` ('mm' or 'inch'): the name, the units in
+    the URLs, and in a split kind (is_split) where the temperature comes from, how often it is fetched and the second wipe.
+    Without URLs the manifest takes the place from the TV."""
+    added = marks(clock, temperature, rain)[0]
+    split = is_split(temperature, rain)
+    default_w, default_d = weather_urls(temperature=temperature, rain=rain)
+    url_w = default_w if url_w is None else url_w
+    url_d = default_d if url_d is None else url_d
     id_, name = NAMES[variant]
+    name += added
     top_light = layout.TOP_LIGHT if top_light is None else top_light
     url_w = with_mid(url_w)
-    built = layers(strip_y, boxes, plan, showers, top_light, peek, lights)
+    built = with_units(layers(strip_y, boxes, plan, showers, top_light, peek, lights), clock, temperature, rain)
     if clock == 12:
-        name += NAME_12
         at = [layer['id'] for layer in built].index('time')
-        built[at:at + 1] = time_layers_12(built[at])
+        built[at:at + 1] = time_layers_12(built[at], temperature)
+    temp = {'id': 'temp', 'path': 'current.temperature_2m', 'decimals': 0}
     return {
         'spec': 2,
         'theme': {'id': id_, 'name': name, 'author': AUTHOR, 'version': VERSION},
         'display': {'width': 240, 'height': 240, 'background': '#%02x%02x%02x' % layout.STRIP_COLOR},
         'data': [
-            data_source('w', WEATHER_INTERVAL, with_top_light(url_w) if top_light else with_ground_light(url_w), [
-                {'id': 'temp', 'path': 'current.temperature_2m', 'decimals': 0},
+            data_source('w', WEATHER_INTERVAL, with_top_light(url_w) if top_light else with_ground_light(url_w), ([] if split else [temp]) + [
                 {'id': 'code', 'path': 'current.weather_code'},
                 {'id': 'day', 'path': 'current.is_day'},
                 {'id': 'wind', 'path': 'current.wind_speed_10m', 'decimals': 0},
-                {'id': 'rain', 'path': 'current.precipitation', 'decimals': 1},
+                # An inch is 25 mm: one decimal would be too coarse.
+                {'id': 'rain', 'path': 'current.precipitation', 'decimals': 2 if rain == 'inch' else 1},
                 {'id': 'sun', 'path': 'current.terrestrial_radiation' if top_light else 'current.shortwave_radiation'},
                 {'id': 'mid', 'path': 'current.cloud_cover_mid'}]),
-            data_source('d', DAILY_INTERVAL, url_d, [
+            data_source('d', WEATHER_INTERVAL if split else DAILY_INTERVAL, url_d, ([temp] if split else []) + [
                 {'id': 'hi', 'path': 'daily.temperature_2m_max.0', 'decimals': 0},
                 {'id': 'lo', 'path': 'daily.temperature_2m_min.0', 'decimals': 0}]),
         ],

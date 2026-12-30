@@ -18,7 +18,7 @@ The pictures are drawn by the firmware's own renderer from the packages, with ma
 - **Lit windows (Sky City).** At night 38 of its 75 windows are lit, in three warm tones and a few cool white ones, always calmer than the amber of the temperature and never near the text. They are a layer of their own, `windows`, shown only while Open-Meteo says it is night (`w.day` is 0). By day, and until the first weather has arrived, the windows stay dark.
 - **Fog** is drawn in front of the strip. When the weather model says the middle cloud layer covers less than half of the sky, the sun or the moon still shines through the fog. Otherwise the sky turns grey. Showers follow the same rule: blue sky with little middle cloud, grey sky with a lot (the sun or the moon peeks over the grey).
 - **Wind.** Pale streaks cross the sky above 19.5 km/h and move faster from 39 km/h. The pines (hills) or the antennas (city) sway, and the windsock (hills) or the flag (city) flies.
-- **Text** on the strip, in the font Arvo Bold: the time, the date with the week number, the temperature, the day's high and low, and the rain in mm.
+- **Text** on the strip, in the font Arvo Bold: the time, the date with the week number, the temperature, the day's high and low, and the rain in mm. The generator can also make °F and inch: see [Other units](#other-units-f-and-inch).
 - **12-hour clock.** Each theme has a second package, `sky-hills-12h` or `sky-city-12h`, whose time reads for example `10:08 AM`, with AM and PM small and raised. While the day's high is -10 or lower, AM/PM is a little smaller, so that it does not touch the high and low.
 - **A stale-data marker.** If no weather fetch has worked for 30 minutes, a soft bar sweeps over the strip. It also shows from the start until the first fetch has worked. The firmware counts the age of the data in minutes. With a fetch every 10 minutes, 30 minutes are three fetches in a row that did not work.
 
@@ -51,7 +51,7 @@ At each fetch the firmware puts the location into the two data URLs, with 2 deci
 
 ## When the weather appears
 
-The weather appears after the first fetch, a few seconds after the theme starts, when the location is set and the box is ticked. The weather is fetched every 10 minutes, the day's high and low every hour. Until the first fetch has worked the sky is yellow and a soft bar sweeps over the strip. If that does not go away within a few minutes, check the box, the location and that the TV is online (it must reach `api.open-meteo.com` over `http://`).
+The weather appears after the first fetch, a few seconds after the theme starts, when the location is set and the box is ticked. The weather is fetched every 10 minutes, the day's high and low every hour (in a kind with [°F or inch](#other-units-f-and-inch) both every 10 minutes). Until the first fetch has worked the sky is yellow and a soft bar sweeps over the strip. If that does not go away within a few minutes, check the box, the location and that the TV is online (it must reach `api.open-meteo.com` over `http://`).
 
 **Before you tick the box, or with no location set on the TV,** no request is made, so the TV shows what it shows before any weather has arrived: the sky is yellow, the moon is shown, the text shows `--` for the temperature, `--/--` for the high and low and `--mm` for the rain, and a soft bar keeps sweeping over the strip. The clock, the date and the week are right. The TV's `/api/status` says `noconsent` (the box is not ticked; the box is checked first, so this shows with no location too) or `nolocation` (the box is ticked, no location is set). This is not a failed fetch: the TV looks again every 5 seconds, so the weather arrives within about 5 seconds after you tick the box or set the location, not at the next 10 minutes or hour.
 
@@ -92,7 +92,42 @@ The weather URL above is 192 bytes as written. The URL of the daily values is 14
 | `w.mid` | `current.cloud_cover_mid` | Fog and showers: blue or grey sky |
 | `d.hi`, `d.lo` | `daily.temperature_2m_max` and `daily.temperature_2m_min` (today) | High and low |
 
-Do not change the units in the URL (Fahrenheit, mph): the wind pictures and the wind thresholds are made for km/h, and the label says "mm".
+Do not change the units in a URL by hand: the wind pictures and the wind thresholds are made for km/h, the label of the rain is part of the theme, and the longer address does not fit. For °F and inch build that kind.
+
+### Other units: °F and inch
+
+The generator also makes each theme with the temperature in °F, the rain in inch, or both, each with either clock: 8 kinds of each theme. The temperature unit and the rain unit are two separate choices; the wind is not printed and stays in km/h. The packages in `packages/` are the ones with °C and mm; the others are [built](#build-it-yourself). All kinds of a theme have the same ID, so a change of kind is made like an update. The file name and the name in the TV's list say only what differs from 24 hours, °C and mm: `sky-city-12h-fahrenheit-inch.stheme` is "Sky City 12h F in".
+
+**Addresses.** `&temperature_unit=fahrenheit` is 28 bytes and `&precipitation_unit=inch` is 24, more than the weather address has free. So in a kind with °F or inch the temperature is asked with the values of the day (`d.temp`), and both sources are fetched every 10 minutes. There is no third request. With inch the weather URL is
+
+```
+http://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=weather_code,is_day,wind_speed_10m,precipitation,terrestrial_radiation,cloud_cover_mid&precipitation_unit=inch
+```
+
+and with °F the URL of the daily values is
+
+```
+http://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&current=temperature_2m&temperature_unit=fahrenheit
+```
+
+The bytes with the worst place from the TV (at most 200):
+
+| Kind | Weather URL | URL of the daily values | Fetched |
+| --- | --- | --- | --- |
+| °C, mm | 195 | 145 | weather every 600 s, daily every 3,600 s |
+| °C, inch | 190 | 168 | both every 600 s |
+| °F, mm | 166 | 196 | both every 600 s |
+| °F, inch | 190 | 196 | both every 600 s |
+
+The weather URL of the last three has no `timezone=auto`: none of its values is a value of a day (they are those of the moment: the weather code, day or night, the wind, the rain of 15 minutes, the light and the cloud). The URL of the daily values keeps it, because it decides which day the high and low belong to.
+
+**Requests.** A kind with °F or inch makes 288 requests a day (two every 600 s), about 8,900 a month.
+
+**Old data.** Either source can fail on its own, so the soft bar sweeps when either has had no working fetch for 30 minutes. A second layer, `stale-wipe-d`, does this for the daily source. It has no show rule: two bindings on the ages of the two sources move it off the screen, so there is never one bar on top of the other. So these kinds have one layer more than the kind with °C and mm and the same clock.
+
+**Rain in inch** has two decimals. 0.1 mm of rain in 15 minutes is 0.004 inch and reads `0.00in`; the rain is drawn all the same.
+
+**The text with °F.** A high that prints as 100 or higher also draws the 11 px AM/PM, and the 12-hour kinds in °F have the temperature, the high and low and the rain 2 px further right (x 234, not 232). So at least 1 clear column stays between AM/PM and the line for every high and low from -40 to 122.
 
 ### How often, and the limits of Open-Meteo
 
@@ -128,11 +163,12 @@ This is the build line of [Build it yourself](#build-it-yourself) with the place
 
 **2. Edit and repack.** In both `data[].url` values of `sky-hills/theme.json` (or `sky-city/theme.json`) change `{lat}` and `{lon}` to numbers, and delete `"location": true` from both data sources (the firmware refuses that key in a source that has no placeholder). Then pack the folder with the packer of smalltv-mod. In the smalltv-mod checkout: `python3 tools/smalltv_theme.py build /path/to/sky-hills my-sky-hills.stheme`. This way is for the 24-hour packages: the 12-hour ones have no source folder.
 
-**The 200-byte limit.** The firmware accepts a data URL of at most 200 bytes. With `timezone=auto` every place on earth fits, even with 4 decimals (199 bytes at most). A named timezone adds its length minus 4 and may not fit: with London's coordinates `Europe/London` gives 199 bytes and `America/Argentina/Buenos_Aires` gives 216, which is too long. So leave `timezone=auto` unless you need a name. `generator/build.py` refuses a URL that is too long and writes nothing.
+**The 200-byte limit.** The firmware accepts a data URL of at most 200 bytes. With `timezone=auto` every place on earth fits, even with 4 decimals (199 bytes at most). A named timezone adds its length minus 4 and may not fit: with London's coordinates `Europe/London` gives 199 bytes and `America/Argentina/Buenos_Aires` gives 216, which is too long. So leave `timezone=auto` unless you need a name. In a kind with °F the URL of the daily values is exactly 200 bytes with the longest place of 4 decimals, so there a named timezone may not fit. `generator/build.py` refuses a URL that is too long, says what fits and writes nothing.
 
 ## Memory and storage
 
 - **Storage, in numbers:** `packages/sky-hills.stheme` is 533,938 bytes (521 KiB) and `packages/sky-city.stheme` is 521,013 bytes (509 KiB). With the 12-hour clock, `packages/sky-hills-12h.stheme` is 539,638 bytes (527 KiB) and `packages/sky-city-12h.stheme` is 526,713 bytes (514 KiB). A package may be 3 MiB at most. The ESP8266 keeps its files in an area of 1 MB; about 819 KB of it was free next to the bundled themes (measured on a SmallTV Ultra). Each package fits; both together do not, so remove one before you install the other.
+- **The other kinds** (°F, inch) differ from these four by less than 350 bytes each. Between the 8 kinds of a theme the pictures and the small font are the same files (236 files, 511,302 bytes, for Sky Hills; 237 files, 498,236 bytes, for Sky City). Only `theme.json` differs (9,620 to 10,320 bytes), and the fonts of the time between the two clocks. In the host check the kind that needs most is `sky-city-12h-fahrenheit-inch`: the engine adds 2,648 B, and the check leaves 8,216 B when 10,864 B are free.
 - **Memory, on a device:** measured on a SmallTV Ultra (ESP8266) with the official release 3.19.0 and Sky City 1.1.0, with the web page closed. About 10.7 KB of heap is free while the theme runs. In 21 hours the lowest free heap was 8,120 B and the lowest largest free block 5,200 B, no fetch was refused, and the TV did not restart.
 - **Loop stack, on a device:** with the official release 3.19.0 and Sky City, the lowest free loop stack (`contstk` in `/api/status`) was 880 of 4,096 bytes in 48 hours without a restart.
 - **Memory, on the host:** the host check of smalltv-mod (32-bit with the sizes of the device, not a measurement on a device) says the engine adds 2,440 B to the heap when it builds Sky Hills and 2,512 B when it builds Sky City, which is what its estimate says. The check that runs before the build leaves 9,448 B above its reserve of 5,120 B for Sky Hills when 11,888 B are free, and 9,208 B for Sky City when 11,720 B are free. For the 12-hour packages the engine adds 2,512 B (Sky Hills) and 2,584 B (Sky City), and the check leaves 8,936 B when 11,448 B are free and 8,664 B when 11,248 B are free.
@@ -145,7 +181,8 @@ This is the build line of [Build it yourself](#build-it-yourself) with the place
 - **The loop stack.** Its lowest value is under [Memory and storage](#memory-and-storage). What sets this low is not known.
 - **Sky Hills was not measured** on a device with release 3.19.0. It has one layer fewer than Sky City, which the host check counts as 72 B less.
 - **The 12-hour packages** were not measured on a device yet: their memory numbers are those of the host check.
-- **Other units** (Fahrenheit, mph) were not tested. Wrong wind states are to be expected.
+- **The kinds with °F or inch** were not measured on a device: two larger fetches every 10 minutes instead of one every 10 minutes and one every hour. Their memory numbers are those of the host check.
+- **Wind in mph** is not offered and was not tested. Wrong wind states are to be expected.
 
 ## Build it yourself
 
@@ -168,7 +205,14 @@ python3 generator/build.py
 
 On a system where `pip` refuses to install into the system Python, make a virtual environment first (`python3 -m venv .venv && . .venv/bin/activate`). The same lines, in the same order, are in `.github/workflows/tests.yml`, which runs on every push and checks out the same tag of smalltv-mod.
 
-That rewrites `sky-hills/`, `sky-city/` and `packages/` (the four packages that take the place from the TV), and prints the size, the layers and the show rules of each package. The folders of the 12-hour packages are made in a temporary folder and not kept. Building twice gives the same bytes. `--lat` and `--lon` build the four packages with a place of your own written in (see [Older firmware](#older-firmware-a-place-of-your-own)), `--urls-from theme.json` copies the two URLs from another theme, and `--folders-only` draws the folders without a checkout of smalltv-mod.
+That rewrites `sky-hills/`, `sky-city/` and `packages/` (the four packages that take the place from the TV), and prints the size, the layers and the show rules of each package. The folders of the 12-hour packages are made in a temporary folder and not kept. Building twice gives the same bytes. `--lat` and `--lon` build the four packages with a place of your own written in (see [Older firmware](#older-firmware-a-place-of-your-own)), `--urls-from theme.json` copies the two URLs from another theme (one with °C and mm), and `--folders-only` draws the folders without a checkout of smalltv-mod.
+
+**The other kinds** ([°F and inch](#other-units-f-and-inch)). `--clock 12` or `24`, `--temperature celsius` or `fahrenheit` and `--rain mm` or `inch` build that one kind of both themes; what is not given is 24, celsius, mm. `--all-kinds` builds all 16 packages. Each needs a folder of its own with `--out`; the packages are written into its `packages/`, and no source folder is kept (with `--folders-only`, a folder for each kind asked for):
+
+```sh
+python3 generator/build.py --temperature fahrenheit --rain inch --out my-kind
+python3 generator/build.py --all-kinds --out all-kinds
+```
 
 **The fonts of the 12-hour clock** are in the repository: `SkyClock-Bold.ttf` (AM/PM 14 px) and `SkyClock11-Bold.ttf` (AM/PM 11 px), both in `generator/fonts/`. To make them again from Arvo Bold, run `generator/make_clock_font.py` once as it is and once with `--small 11`. It needs fontTools (`pip install fonttools`; the files were made with 4.69.1), which neither the build nor the tests need:
 
@@ -189,6 +233,7 @@ sh tests/run.sh py           # the Python checks only
 
 - `tests/test_reference.py` compares a fresh build with a recorded one, picture by picture and layer by layer, so a change of the generator cannot change how the themes look without somebody noticing.
 - `tests/test_logic_sky.cpp` runs the manifest on the firmware's own engine for every weather code.
+- `tests/test_units.py` and `test_units.cpp` check the kinds with other units: the addresses, which source each text comes from and the bar over old data. `tests/test_fit_units.py` checks that their text fits, and `tests/test_kinds.py` the build of all 16. `tests/replies/` holds Open-Meteo's replies for London.
 - `tests/test_readme.py` checks the [README](README.md) against the two manifests (the wind speeds, which codes share a picture, the intervals, the stale bar, every link and anchor) and this page against the files, the packages and the engine.
 
 Two more checks are optional:

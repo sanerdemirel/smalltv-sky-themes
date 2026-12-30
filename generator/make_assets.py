@@ -64,21 +64,28 @@ def write_fonts(out, clock=24):
 
 
 def urls_of(path):
+    """The two URLs of another theme.json, for a theme with °C and mm. Raises ValueError for a theme with °F or inch: its
+    temperature comes from the day's source, so its URLs do not fit."""
     data = json.loads(Path(path).read_text(encoding='utf-8'))
     urls = {d['id']: d['url'] for d in data['data']}
+    if 'current=' in urls['d']:
+        raise ValueError(f'{path} is a theme with °F or inch: its URLs cannot be copied (use --lat and --lon)')
     return urls['w'], urls['d']
 
 
 def make(variant, out, urls_from=None, flag=layout.FLAG_DEFAULT, plan=wind_art.DEFAULT_PLAN, showers=None, top_light=None, peek=None,
-         place=None, clock=24):
+         place=None, clock=24, temperature='celsius', rain='mm'):
     """Writes one theme into the folder `out` and returns its manifest.
-    `clock`: 24 or 12 (the folder of a 12-hour package; build.py makes it in a temporary folder).
+    `clock`: 24 or 12; `temperature`: 'celsius' or 'fahrenheit'; `rain`: 'mm' or 'inch' (build.py keeps a folder of the kind
+    with 24, celsius and mm only).
     The data URLs come from the theme.json named by `urls_from`, else from `place` (latitude, longitude as text), else they take
     the place from the TV (the default). A manifest gets "location": true exactly when its URLs have {lat} and {lon}."""
-    url_w, url_d = urls_of(urls_from) if urls_from else theme_json.weather_urls(*(place or ()))
+    if urls_from and theme_json.is_split(temperature, rain):
+        raise ValueError('the URLs of another theme.json cannot be used with °F or inch: they ask for °C and mm')
+    url_w, url_d = urls_of(urls_from) if urls_from else theme_json.weather_urls(*(place or ()), temperature=temperature, rain=rain)
     lights = strip_art.windows_box() if variant == 'city' else None     # only the city has lit windows
     manifest = theme_json.manifest(variant, strip_art.strip_y(variant), wind_art.boxes(variant, flag, plan), url_w, url_d, plan, showers, top_light, peek, lights,
-                                   clock)
+                                   clock, temperature, rain)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     for name, image in art_files(variant, flag, plan).items():

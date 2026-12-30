@@ -25,7 +25,7 @@ cd "$top"
 
 if [ "$mode" = py ] || [ "$mode" = all ]; then
   python3 -c 'import PIL' 2>/dev/null || { echo "run.sh: Pillow is missing (pip install Pillow)"; exit 1; }
-  for t in test_privacy test_gitignore test_defaults test_readme test_reference test_lights test_toplight test_fog test_halved; do
+  for t in test_privacy test_gitignore test_defaults test_readme test_reference test_lights test_toplight test_fog test_halved test_units; do
     echo "== $t"
     python3 -W ignore "tests/$t.py"
   done
@@ -40,14 +40,18 @@ if [ "$mode" = py ] || [ "$mode" = all ]; then
     python3 -W ignore tests/test_fit.py sky-hills sky-city
     echo "== test_fit12"
     python3 -W ignore tests/test_fit12.py
+    echo "== test_fit_units"
+    python3 -W ignore tests/test_fit_units.py
     echo "== test_device_place"
     python3 -W ignore tests/test_device_place.py
     echo "== test_build"
     python3 -W ignore tests/test_build.py
     echo "== test_clock12"
     python3 -W ignore tests/test_clock12.py
+    echo "== test_kinds"
+    python3 -W ignore tests/test_kinds.py
   else
-    echo "SKIPPED test_clock_font, test_art, test_fit, test_fit12, test_device_place, test_build and test_clock12: they need SMALLTV_MOD"
+    echo "SKIPPED test_clock_font, test_art, test_fit, test_fit12, test_fit_units, test_device_place, test_build, test_clock12 and test_kinds: they need SMALLTV_MOD"
   fi
 fi
 
@@ -85,6 +89,39 @@ if [ "$mode" = cpp ] || [ "$mode" = all ]; then
     echo "float build:"
     "$tmp/time12-float" "$tmp/sky-$variant-12h/theme.json"
   done
+  # The kinds with other units (°F, inch) have no source folder either: all kinds of both themes are made here. The engine
+  # says which source each text is read from and when the wipe over stale data shows (test_units.cpp), and the URLs are
+  # filled in as the firmware fills them (test_location_url.cpp).
+  c++ $flags "$top/tests/test_units.cpp" "$tmp/engine.o" -o "$tmp/units"
+  c++ $flags -DARDUINOJSON_USE_DOUBLE=0 "$top/tests/test_units.cpp" "$tmp/engine-float.o" -o "$tmp/units-float"
+  c++ $flags "$top/tests/test_location_url.cpp" "$tmp/engine.o" -o "$tmp/location"
+  python3 -W ignore - "$top/generator" "$tmp/kinds" > "$tmp/kinds.txt" <<'EOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+import make_assets
+import theme_json
+for variant in ('hills', 'city'):
+    for clock, temperature, rain in theme_json.kinds():
+        kind = theme_json.file_stem(variant, clock, temperature, rain)
+        make_assets.make(variant, f'{sys.argv[2]}/{kind}', clock=clock, temperature=temperature, rain=rain)
+        print(kind, theme_json.file_stem(variant, clock), temperature, rain)
+EOF
+  [ "$(wc -l < "$tmp/kinds.txt")" -eq 16 ] || { echo "run.sh: expected 16 kinds"; exit 1; }
+  while read -r kind standard temperature rain; do
+    echo "units: $kind"
+    "$tmp/units" "$tmp/kinds/$kind/theme.json" "$tmp/kinds/$standard/theme.json" "$temperature" "$rain" "$top/tests/replies"
+    echo "float build:"
+    "$tmp/units-float" "$tmp/kinds/$kind/theme.json" "$tmp/kinds/$standard/theme.json" "$temperature" "$rain" "$top/tests/replies"
+    "$tmp/location" "$tmp/kinds/$kind/theme.json" > "$tmp/location.txt" || { grep FAIL "$tmp/location.txt"; exit 1; }
+    tail -n 1 "$tmp/location.txt"
+    case "$kind" in
+      *-12h-*)      # which of the two time layers is drawn, on the kind's own high (°F: also from 100 up)
+        hot=""; [ "$temperature" = fahrenheit ] && hot=fahrenheit
+        "$tmp/time12" "$tmp/kinds/$kind/theme.json" $hot
+        echo "float build:"
+        "$tmp/time12-float" "$tmp/kinds/$kind/theme.json" $hot ;;
+    esac
+  done < "$tmp/kinds.txt"
   cd "$top"
 fi
 
