@@ -13,6 +13,9 @@ venv/
 *.stheme
 !packages/*.stheme
 
+# Playwright for the browser test of the page (`npm ci` in tests/web)
+node_modules/
+
 # PlatformIO (only used to fetch two libraries into the home folder, but a person may run it here), editors, macOS
 .pio/
 .idea/

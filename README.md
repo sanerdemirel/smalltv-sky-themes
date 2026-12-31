@@ -14,7 +14,7 @@ Two weather themes for the **GeekMagic SmallTV** with the [smalltv-mod](https://
 ## What you see
 
 - The time, the date and the week number
-- The temperature now, the high and low of the day, and the rain in mm
+- The temperature now, the high and low of the day (in °C or °F), and the rain (in mm or inch)
 - Sun, clouds, fog, rain, snow, thunderstorms and wind, as they are at your place
 - At night: stars, the moon in about its real phase, and lit windows in Sky City
 - A 24-hour clock, or a 12-hour clock with AM and PM
@@ -25,7 +25,7 @@ Two weather themes for the **GeekMagic SmallTV** with the [smalltv-mod](https://
 
 You need smalltv-mod **3.19.0** or newer. The "lean" version of the firmware cannot show themes.
 
-1. Download **one** file from the [Releases page](https://github.com/sanerdemirel/smalltv-sky-themes/releases/latest). For a 24-hour clock: `sky-hills.stheme` or `sky-city.stheme`. For a 12-hour clock: `sky-hills-12h.stheme` or `sky-city-12h.stheme`. The SmallTV Ultra has room for one only.
+1. Get **one** file from the [download page](https://sanerdemirel.github.io/smalltv-sky-themes/): pick the theme, the clock, °C or °F and mm or inch. Or take a file with °C and mm from the [Releases page](https://github.com/sanerdemirel/smalltv-sky-themes/releases/latest): `sky-hills.stheme` or `sky-city.stheme` for a 24-hour clock, `sky-hills-12h.stheme` or `sky-city-12h.stheme` for a 12-hour clock. The SmallTV Ultra has room for one only.
 2. Open the web page of your TV and go to **Display**. Under **Clock & night mode**, set your **Timezone** and your **Device location**, then click **Save settings**.
 3. Under **Theme clocks**, choose the file and click **Install .stheme**.
 4. Choose the theme in the list, tick **Send the device location to api.open-meteo.com** and click **Use theme**.
@@ -38,7 +38,7 @@ The weather appears within a few minutes. If it does not, close the web page of 
 
 **Update to a newer version of a theme?** Switch to another clock, click **Remove**, install the new file as above, and tick the box again. The TV asks again after every new install.
 
-**Change between 24 and 12 hours?** That is another file of the same theme. Switch to another clock in the list, click **Remove**, install the other file and tick the box again.
+**Change between 24 and 12 hours?** That is another file of the same theme. Switch to another clock in the list, click **Remove**, install the other file and tick the box again. The same goes for a change between °C and °F or mm and inch.
 
 ## What the weather pictures mean
 
@@ -86,9 +86,9 @@ The colour shows how high the sun is: orange and pink when it is low, light blue
 
 ### The numbers
 
-- **Big yellow number:** the temperature now, in °C.
+- **Big yellow number:** the temperature now, in °C, or in °F if you chose that.
 - **Two numbers with a slash:** the high and the low of today.
-- **mm:** the rain of the **last 15 minutes**, not of the whole day. Snow counts too, as melted water.
+- **mm** (or **in** for inch): the rain of the **last 15 minutes**, not of the whole day. Snow counts too, as melted water.
 
 The weather is updated every 10 minutes, the high and low every hour. **A soft bar that moves over the text** means that the weather is at least 30 minutes old, or has not arrived yet.
 

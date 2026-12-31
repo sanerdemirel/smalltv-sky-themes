@@ -17,7 +17,7 @@ NUMBER = r'-?[0-9]+\.[0-9]{2,}'
 PATTERN = re.compile(r'(?:\b(?:latitude|longitude)["\']?\s*[=:]\s*["\']?|--(?:lat|lon)(?:\s+|=|["\']\s*,\s*["\']))' + NUMBER)
 BINARY = {'.png', '.gif', '.ttf', '.stheme', '.pyc'}
 NOT_SEARCHED = {'LICENSE', 'OFL-arvo.txt'}
-SKIPPED_FOLDERS = {'.git', '__pycache__', '.pio'}
+SKIPPED_FOLDERS = {'.git', '__pycache__', '.pio', 'node_modules'}
 
 
 def find(root=ROOT):
@@ -77,6 +77,14 @@ class Privacy(unittest.TestCase):
             (Path(folder) / 'README.md').write_text('latitude=%s.%s\n' % (12, 34), encoding='utf-8')
             (Path(folder) / 'TECHNICAL.md').write_text('--lat %s.%s\n' % (12, 3456), encoding='utf-8')
             self.assertEqual(sorted(line.split(':')[0] for line in find(folder)), ['README.md', 'TECHNICAL.md'])
+
+    def test_the_packages_of_npm_are_not_searched(self):
+        """`npm ci` in tests/web puts other people's files there (.gitignore keeps them out of the repository)."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'tests' / 'web' / 'node_modules').mkdir(parents=True)
+            (Path(folder) / 'tests' / 'web' / 'node_modules' / 'a.js').write_text('latitude=%s.%s\n' % (12, 3456), encoding='utf-8')
+            self.assertEqual(find(folder), [])
 
     def test_it_finds_a_hit_in_a_folder(self):
         import tempfile

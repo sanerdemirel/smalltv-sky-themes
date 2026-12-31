@@ -1,0 +1,8 @@
+{
+  "name": "sky-web-tests",
+  "private": true,
+  "description": "What the browser test of the page needs. The page itself needs nothing of this.",
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

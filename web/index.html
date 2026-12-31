@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Sky Hills and Sky City: get your theme</title>
+<link rel="icon" type="image/svg+xml" href="{{CODE}}/icon.svg">
+<link rel="stylesheet" href="{{CODE}}/style.css">
+<script type="module" src="{{CODE}}/app.js"></script>
+</head>
+<body>
+<main>
+<header>
+<h1>Sky Hills and Sky City</h1>
+<p>Weather themes for the GeekMagic SmallTV with the smalltv-mod firmware. Make your choices, then download your theme file.</p>
+</header>
+
+<noscript>
+<div class="box">
+<p>This page needs JavaScript to put your file together. The two standard files work without it (24-hour clock, °C, mm):</p>
+<ul>
+<li><a href="{{HILLS}}" download>sky-hills.stheme</a></li>
+<li><a href="{{CITY}}" download>sky-city.stheme</a></li>
+</ul>
+</div>
+</noscript>
+
+<div class="chooser">
+<figure>
+<img id="picture" src="{{PICTURE}}" width="240" height="240" alt="{{ALT}}">
+<figcaption>Example weather</figcaption>
+</figure>
+
+<p id="loading">Waiting for the script of this page. If nothing happens, reload the page.</p>
+
+<form id="choices" data-list="{{LIST}}" autocomplete="off" hidden>
+<fieldset>
+<legend>Theme</legend>
+<label><input type="radio" name="theme" value="sky-hills" checked> <span>Sky Hills</span></label>
+<label><input type="radio" name="theme" value="sky-city"> <span>Sky City</span></label>
+</fieldset>
+<fieldset>
+<legend>Clock</legend>
+<label><input type="radio" name="clock" value="24" checked> <span>24 hours</span></label>
+<label><input type="radio" name="clock" value="12"> <span>12 hours with AM and PM</span></label>
+</fieldset>
+<fieldset>
+<legend>Temperature</legend>
+<label><input type="radio" name="temperature" value="celsius" checked> <span>°C</span></label>
+<label><input type="radio" name="temperature" value="fahrenheit"> <span>°F</span></label>
+</fieldset>
+<fieldset>
+<legend>Rain</legend>
+<label><input type="radio" name="rain" value="mm" checked> <span>mm</span></label>
+<label><input type="radio" name="rain" value="inch"> <span>inch</span></label>
+</fieldset>
+
+<p id="untested" class="box" hidden>The versions with °F or inch have not run on a real TV yet.</p>
+
+<button id="download" type="button">Download sky-hills.stheme</button>
+<p id="done" role="status"></p>
+<p id="problem" role="alert"></p>
+<p id="said" class="hidden-text" role="status"></p>
+</form>
+</div>
+
+<section aria-labelledby="install">
+<h2 id="install">Install</h2>
+<p>You need smalltv-mod 3.19.0 or newer. The "lean" version of the firmware cannot show themes. This page cannot put the file on your TV: you do that on the web page of the TV.</p>
+<ol>
+<li>Open the web page of your TV and go to <b>Display</b>. Under <b>Clock &amp; night mode</b>, set your <b>Timezone</b> and your <b>Device location</b>, then click <b>Save settings</b>.</li>
+<li>Is one of these themes on the TV already? The TV has room for one. Switch to another clock and click <b>Remove</b> first.</li>
+<li>Under <b>Theme clocks</b>, choose the downloaded file and click <b>Install .stheme</b>.</li>
+<li>Choose the theme in the list, tick <b>Send the device location to api.open-meteo.com</b> and click <b>Use theme</b>.</li>
+</ol>
+<p>A changed choice is another file. Remove the old theme, install the new file and tick the box again.</p>
+<p><a href="https://github.com/sanerdemirel/smalltv-sky-themes#readme">More help and what the pictures mean (README)</a></p>
+</section>
+
+<footer>
+<h2>Credits and licence</h2>
+<ul>
+<li>Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Their free service is for non-commercial use.</li>
+<li>Font: Arvo Bold by Anton Koovit, <a href="{{OFL}}">SIL Open Font License</a>. The 12-hour clock uses a changed copy of it, called Sky Clock, for the time.</li>
+<li>The themes: © sanerdemirel, <a href="{{LICENSE}}">CC BY-NC 4.0</a>. You may share and change them with credit, but not use them commercially. To ask about commercial use, <a href="https://github.com/sanerdemirel/smalltv-sky-themes/issues">open an issue</a>.</li>
+</ul>
+</footer>
+</main>
+</body>
+</html>

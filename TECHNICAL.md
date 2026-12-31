@@ -34,11 +34,30 @@ The seven scenes in the pictures are: `partly-cloudy-day`, `clear-night`, `rain`
 
 ## Install or update a theme
 
-The install steps are in the [README](README.md#install). Both themes are on GitHub at https://github.com/sanerdemirel/smalltv-sky-themes. The packages are `packages/sky-hills.stheme` and `packages/sky-city.stheme` with a 24-hour clock, and `packages/sky-hills-12h.stheme` and `packages/sky-city-12h.stheme` with a 12-hour clock (open the file on GitHub, then **Download raw file**), or the files of the Releases page. Take one of them only: the TV does not have room for two.
+The install steps are in the [README](README.md#install). The first way to get a file is [the download page](#the-download-page). Both themes are also on GitHub at https://github.com/sanerdemirel/smalltv-sky-themes. The packages with °C and mm are `packages/sky-hills.stheme` and `packages/sky-city.stheme` with a 24-hour clock, and `packages/sky-hills-12h.stheme` and `packages/sky-city-12h.stheme` with a 12-hour clock (open the file on GitHub, then **Download raw file**), or the files of the Releases page. Take one of them only: the TV does not have room for two.
 
 The web page of the TV is `http://` and the address of the TV on your network, which your router shows. The theme stays after a restart.
 
 **Update a theme.** A new version of a theme has the same ID as the old one (`sky-hills` or `sky-city`; a package with a place of your own has the same ID, and so has the package with the other clock), and the TV installs an ID only once. So a change of the clock is made in the same way as an update. An install of an ID that is there ends with `Theme ID already installed; remove it or use a new ID`. So remove the old package first. A theme that is selected cannot be removed: the TV says `Switch away from theme mode or untick it in the carousel before removing this theme`, so choose another clock first. The old and the new package do not fit together in the storage either. Both the removal and the install switch the tick for the location off, with the same host or with other ones, so the box is ticked again after every install. A factory reset switches it off too.
+
+## The download page
+
+https://sanerdemirel.github.io/smalltv-sky-themes/ lets a visitor pick the theme, the clock, °C or °F and mm or inch, shows a picture of that choice and gives the finished `.stheme` file, one of 16. It cannot put the file on the TV: a secure page may not talk to the TV's plain `http://` page, so the file is installed there by hand.
+
+**How a file is put together.** The page holds only the two standard packages (24-hour clock, °C, mm). Between the 8 kinds of a theme only `theme.json` and the fonts of the time differ, so for the other 14 kinds it holds just those files, and `web/assemble.mjs` puts them into the standard package in the visitor's browser. The result is byte for byte what `generator/build.py` makes. Before the file is offered, its size and SHA-256 are compared with a list that is made with the page. If a part is missing or does not fit, there is a message and no file. Every file but `index.html` has a hash of its content in its path, so a browser's cache never mixes two versions: after an update an old page asks for paths that are gone and says to reload it.
+
+The page loads nothing from another host (its content security policy says so), asks for no location, stores nothing and sets no cookies. The hosting is GitHub Pages, which has its own logs. Without JavaScript it offers the two standard files. The 16 preview pictures are drawn by the firmware's own renderer with one made-up weather.
+
+**Try it on your computer.** With everything that [the build](#build-it-yourself) needs:
+
+```sh
+python3 generator/website.py --out out/site
+python3 -m http.server -d out/site
+```
+
+Then open http://localhost:8000/. The folder must be new or empty. The same input gives the same bytes. Use `localhost`: on another plain `http://` address a browser cannot compute the SHA-256, and the page offers no file.
+
+**Publishing.** `.github/workflows/tests.yml` makes the folder once, runs the tests on it and, only for a push to `main` whose tests passed, publishes exactly that folder to GitHub Pages. In the repository, **Settings**, **Pages**, **Source** must be **GitHub Actions**.
 
 ## Set your place
 
@@ -96,7 +115,7 @@ Do not change the units in a URL by hand: the wind pictures and the wind thresho
 
 ### Other units: °F and inch
 
-The generator also makes each theme with the temperature in °F, the rain in inch, or both, each with either clock: 8 kinds of each theme. The temperature unit and the rain unit are two separate choices; the wind is not printed and stays in km/h. The packages in `packages/` are the ones with °C and mm; the others are [built](#build-it-yourself). All kinds of a theme have the same ID, so a change of kind is made like an update. The file name and the name in the TV's list say only what differs from 24 hours, °C and mm: `sky-city-12h-fahrenheit-inch.stheme` is "Sky City 12h F in".
+The generator also makes each theme with the temperature in °F, the rain in inch, or both, each with either clock: 8 kinds of each theme. The temperature unit and the rain unit are two separate choices; the wind is not printed and stays in km/h. The packages in `packages/` are the ones with °C and mm; the others come from [the download page](#the-download-page) or are [built](#build-it-yourself). All kinds of a theme have the same ID, so a change of kind is made like an update. The file name and the name in the TV's list say only what differs from 24 hours, °C and mm: `sky-city-12h-fahrenheit-inch.stheme` is "Sky City 12h F in".
 
 **Addresses.** `&temperature_unit=fahrenheit` is 28 bytes and `&precipitation_unit=inch` is 24, more than the weather address has free. So in a kind with °F or inch the temperature is asked with the values of the day (`d.temp`), and both sources are fetched every 10 minutes. There is no third request. With inch the weather URL is
 
@@ -229,11 +248,15 @@ The tests are in `tests/`. They need what the build needs, with the exports of [
 ```sh
 sh tests/run.sh all          # all of them
 sh tests/run.sh py           # the Python checks only
+sh tests/run.sh web          # the download page only
 ```
+
+The tests of the download page also need Node 22.12 or newer and Playwright with its Chromium: `cd tests/web`, then `npm ci` and `npx playwright install chromium` (CI adds `--with-deps` for the system libraries). Without them `run.sh` says `SKIPPED` and what is missing; in CI a skip is a failure. `SKY_SITE` names a website folder made before, which is then the one tested; CI does that and publishes this folder. `BROWSER=firefox` or `BROWSER=webkit` runs the page test in another browser, after `npx playwright install` of that one.
 
 - `tests/test_reference.py` compares a fresh build with a recorded one, picture by picture and layer by layer, so a change of the generator cannot change how the themes look without somebody noticing.
 - `tests/test_logic_sky.cpp` runs the manifest on the firmware's own engine for every weather code.
 - `tests/test_units.py` and `test_units.cpp` check the kinds with other units: the addresses, which source each text comes from and the bar over old data. `tests/test_fit_units.py` checks that their text fits, and `tests/test_kinds.py` the build of all 16. `tests/replies/` holds Open-Meteo's replies for London.
+- `tests/test_website.py` checks the website folder, `tests/web/test_assemble.mjs` compares all 16 files with those of `build.py`, and `tests/web/test_page.cjs` uses the page in a real browser.
 - `tests/test_readme.py` checks the [README](README.md) against the two manifests (the wind speeds, which codes share a picture, the intervals, the stale bar, every link and anchor) and this page against the files, the packages and the engine.
 
 Two more checks are optional:
@@ -250,9 +273,10 @@ Two more checks are optional:
 | `generator/` | The generator: `layout.py` has the numbers, `theme_json.py` the manifest, the other files draw the pictures. `build.py` builds everything. |
 | `generator/fonts/` | Arvo Bold, its licence, and the two changed copies for the 12-hour clock. |
 | `generator/art/moon/` | The eight pictures of the moon's phases. |
+| `web/` | The download page: `index.html`, its script, its style and `assemble.mjs`. `generator/website.py` makes the website folder from it; the folder is not kept here. |
 | `tests/` | The tests. |
 | `pictures/` | The pictures of the README and of this page, one folder per theme. |
-| `.github/workflows/tests.yml` | Runs the tests on every push and pull request. |
+| `.github/workflows/tests.yml` | Runs the tests on every push and pull request, and puts the download page on GitHub Pages after a push to `main`. |
 
 ## Credits and licence
 

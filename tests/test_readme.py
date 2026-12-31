@@ -22,6 +22,8 @@ README.md
   S11 the two clocks: all four files are named, the 12-hour one of each theme exists, and the change from one clock to the
      other is switch to another clock, Remove, install the other file, tick the box again (in this order); nothing about the
      size of AM/PM
+  S12 the download page is the first way to a file (its address, in step 1, before the Releases page), and °F and inch are
+     named where °C and mm are (the list of what you see, the big number, the rain)
 
 TECHNICAL.md
   R1 the URLs (the two that take the place from the TV and the two of a place written in by a build), the byte counts, the 200-byte
@@ -60,6 +62,8 @@ TECHNICAL.md
   R23 the 12-hour packages: the files, one layer more (from the built packages), the one sentence about the smaller AM/PM with
       the high of layout.COLD_HIGH as the screen prints it, the two clock fonts and their maker, the change of the fonts in the
       credits, and that they were not measured on a device
+  R24 the download page: its address, how it puts a file together and what it checks, how to try it, how it is published, and
+      what its tests need; the command and the files it names exist
 The damage classes break a copy of a text in one place at a time and expect the checks above to find it.
 
 Usage: python3 tests/test_readme.py          (R7 and S7 also need SMALLTV_MOD and a compiler that builds 32-bit programs)
@@ -114,6 +118,7 @@ LONGEST_LAT, LONGEST_LON = LONGEST
 READ_DATE = '10 December 2026'                            # the day the Open-Meteo pages were read
 LAYERS = {'sky-hills': 35, 'sky-city': 36}
 REPOSITORY = 'https://github.com/sanerdemirel/smalltv-sky-themes'
+PAGE = 'https://sanerdemirel.github.io/smalltv-sky-themes/'     # the download page on GitHub Pages
 CONTACT = ('Open an issue in this repository that says you would like to ask about commercial use. '
            'I will then suggest a private way to talk.')
 FREE_STORAGE_KB = 819
@@ -136,6 +141,7 @@ CHAPTERS = {
     'What the screen shows': ('**The sun**', '**Wind.**', '**A stale-data marker.**', 'The seven scenes in the pictures are:'),
     'Requirements': ('**Firmware:**', '`data[0].location: unknown field`', '`smalltv_lean`', 'No account and no key'),
     'Install or update a theme': ('**Download raw file**', 'The theme stays after a restart', '**Update a theme.**'),
+    'The download page': ('**How a file is put together.**', '**Try it on your computer.**', '**Publishing.**'),
     'Set your place': ('fill in **Device location**', 'Set the timezone there too'),
     'When the weather appears': ('Until the first fetch has worked the sky is yellow', '**Before you tick the box', '**With the web page open.**', 'really failed'),
     'Weather data and privacy': ('| `w.temp` |', 'The weather URL above is', 'Two requests: 168 a day in all', '### Privacy'),
@@ -512,6 +518,17 @@ def readme_problems(readme, technical):
            'S11 the change of the clock is not: switch to another clock, Remove, install the other file, tick the box again')
     expect('Sky Clock' in readme, 'S11 the credits do not name the changed font of the 12-hour clock')
     expect(not re.search(r'(?i)smaller|cold days', readme), 'S11 the README speaks about the size of AM/PM')
+
+    # S12 the download page first, the Releases page second; the other units named
+    expect(PAGE in first and '/releases' in first and first.find(PAGE) < first.find('/releases'),
+           'S12 step 1 does not give the download page first and the Releases page second')
+    seen = section(readme, 'What you see')
+    expect('°C or °F' in seen and 'mm or inch' in seen, 'S12 "What you see" does not name °F and inch')
+    numbers = section(readme, 'What the weather pictures mean')
+    big = next((line for line in numbers.splitlines() if line.startswith('- **Big yellow number:**')), '')
+    expect('°C' in big and '°F' in big, 'S12 the big number is not said to be in °C or °F')
+    rain = next((line for line in numbers.splitlines() if line.startswith('- **mm')), '')
+    expect('inch' in rain and '**in**' in rain, 'S12 the rain line does not name inch')
     return found
 
 
@@ -720,6 +737,20 @@ def problems(technical):
             match = re.search(r'uses:\s*(\S+)', line)
             if match:
                 expect(re.fullmatch(r'actions/[a-z-]+@v\d+', match.group(1)) is not None, f'R14 an action is not pinned to a version: {match.group(1)}')
+
+    # R24 the download page
+    download = section(technical, 'The download page')
+    for text in (PAGE, 'SHA-256', '`web/assemble.mjs`', 'python3 generator/website.py --out out/site', 'python3 -m http.server -d out/site',
+                 'http://localhost:8000/', '**GitHub Actions**', 'content security policy', 'no cookies', 'only the two standard packages'):
+        expect(text in download, f'R24 the chapter about the download page lacks: {text}')
+    for name in ('web/assemble.mjs', 'web/app.js', 'web/index.html', 'generator/website.py', 'tests/web/package.json',
+                 'tests/web/test_page.cjs', 'tests/web/test_assemble.mjs', 'tests/test_website.py'):
+        expect((ROOT / name).exists(), f'R24 {name} does not exist')
+    tests = section(technical, 'Run the tests')
+    for text in ('sh tests/run.sh web', 'npm ci', 'npx playwright install chromium', '`SKY_SITE`', '`SKIPPED`', 'Node'):
+        expect(text in tests, f'R24 "Run the tests" lacks: {text}')
+    for text in ('| `web/` |', 'GitHub Pages'):
+        expect(text in section(technical, 'What is in this repository'), f'R24 the table of the repository lacks: {text}')
 
     # R16 the place
     expect(place != '', 'R16 there is no section "Set your place"')
@@ -967,6 +998,13 @@ class TheShortChecksCanFail(unittest.TestCase):
         self.caught('click **Remove**, install the new file as above, and tick the box again',
                     'install the new file as above, click **Remove**, and tick the box again', 'S9')
 
+    def test_the_download_page_and_the_units_changed(self):
+        self.caught(PAGE, 'https://example.com/', 'S12')
+        self.caught('°C or °F', '°C', 'S12')
+        self.caught('mm or inch', 'mm', 'S12')
+        self.caught('in °C, or in °F if you chose that', 'in °C', 'S12')
+        self.caught('or **in** for inch', 'or centimetres', 'S12')
+
     def test_the_link_checks_can_fail(self):
         import tempfile
         import test_readme as me
@@ -1050,6 +1088,11 @@ class TheChecksCanFail(unittest.TestCase):
         self.assertTrue(r('R23', '`--small 11`', '`--small 12`'))
         self.assertTrue(r('R23', 'hinting and kerning', 'nothing'))
         self.assertTrue(r('R10', '2,584 B', '2,512 B'))
+
+    def test_the_download_page_chapter_changed(self):
+        for old, new in (('python3 generator/website.py --out out/site', 'python3 generator/site.py'), ('**GitHub Actions**', 'a branch'),
+                         ('only the two standard packages', 'all packages'), ('`SKY_SITE`', '`SITE`'), ('| `web/` |', '| `page/` |')):
+            self.assertTrue(any('R24' in p for p in self.damaged(old, new)), old)
 
     def test_a_missing_field(self):
         self.assertTrue(any('R3' in p for p in self.damaged('| `w.mid` | `current.cloud_cover_mid` |', '| `w.mid` | `current.cloud_cover_low` |')))

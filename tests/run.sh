@@ -1,13 +1,19 @@
 #!/bin/sh
 # All checks of the sky themes.
-#   SMALLTV_MOD=/path/to/smalltv-mod sh tests/run.sh [py|cpp|memory|all]
+#   SMALLTV_MOD=/path/to/smalltv-mod sh tests/run.sh [py|cpp|memory|web|all]
 #
 # py      the Python checks. They need Pillow (pip install -r requirements.txt) and git (test_gitignore.py). The ones that use the
 #         packer, the renderer or its font tool also need SMALLTV_MOD; they are skipped, and said so, without it.
 # cpp     the logic test (test_logic_sky.cpp) built with the firmware's own theme engine of smalltv-mod, at the layer limit of the
 #         firmware (40), once with doubles and once with floats as the device has them.
 # memory  the heap check of the four packages in packages/ (check_memory.sh; it needs a compiler that can build 32-bit programs)
-# all     the three (the default)
+# web     the website: the folder that generator/website.py makes (test_website.py), the module that puts a file together
+#         (web/test_assemble.mjs, needs Node 22.12 or newer) and the page in a browser (web/test_page.cjs, needs Playwright
+#         and its Chromium: `cd tests/web && npm ci && npx playwright install chromium`; BROWSER=firefox or webkit for
+#         another one). All of it needs SMALLTV_MOD. SKY_SITE may name a website folder made before: then that folder is
+#         tested and not written to (CI publishes it after the tests); else one is made in a temporary folder.
+#         What is missing is said with a SKIPPED line. In CI (CI=true) a skip is a failure. SKY_NODE names another Node program.
+# all     the four (the default)
 #
 # SMALLTV_MOD names a checkout of smalltv-mod at v3.19.0 or later: the 40-layer limit and the device location in a data URL (a source with
 # "location": true may use {lat} and {lon}; the packages of this repository need both). SMALLTV_MOD_NO_LOCATION may name a
@@ -21,11 +27,20 @@ here=$(cd "$(dirname "$0")" && pwd)
 top=$(dirname "$here")
 mode=${1:-all}
 mod=${SMALLTV_MOD:-}
+tmp=''
+webtmp=''
+trap 'rm -rf "$tmp" "$webtmp"' EXIT
+
+# A test of the website that cannot run: said, and in CI the end.
+skip() {
+  echo "SKIPPED $*"
+  if [ "${CI:-}" = true ]; then echo "run.sh: in CI no test of the website may be skipped"; exit 1; fi
+}
 cd "$top"
 
 if [ "$mode" = py ] || [ "$mode" = all ]; then
   python3 -c 'import PIL' 2>/dev/null || { echo "run.sh: Pillow is missing (pip install Pillow)"; exit 1; }
-  for t in test_privacy test_gitignore test_defaults test_readme test_reference test_lights test_toplight test_fog test_halved test_units; do
+  for t in test_privacy test_gitignore test_run_sh test_workflow test_defaults test_readme test_reference test_lights test_toplight test_fog test_halved test_units; do
     echo "== $t"
     python3 -W ignore "tests/$t.py"
   done
@@ -59,7 +74,6 @@ if [ "$mode" = cpp ] || [ "$mode" = all ]; then
   [ -n "$mod" ] || { echo "run.sh: the C++ test needs SMALLTV_MOD"; exit 1; }
   json=${SMALLTV_ARDUINOJSON_INCLUDE:-$mod/.pio/libdeps/smalltv_esp32_8mb/ArduinoJson/src}
   tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT
   cd "$mod"
   flags="-DTHEME_MAX_LAYERS=40 -std=c++11 -Wall -Wextra -Werror -Wno-missing-field-initializers -Isrc/features/theme -I$json"
   c++ $flags -c src/features/theme/ThemeEngine.cpp -o "$tmp/engine.o"
@@ -127,5 +141,36 @@ fi
 
 if [ "$mode" = memory ] || [ "$mode" = all ]; then
   sh tests/check_memory.sh packages/sky-hills.stheme packages/sky-city.stheme packages/sky-hills-12h.stheme packages/sky-city-12h.stheme
+fi
+
+if [ "$mode" = web ] || [ "$mode" = all ]; then
+  if [ -z "$mod" ]; then
+    skip "test_website, test_assemble and test_page: they need SMALLTV_MOD"
+  else
+    webtmp=$(mktemp -d)
+    if [ -n "${SKY_SITE:-}" ]; then
+      site=$(cd "$SKY_SITE" && pwd)
+    else
+      site=$webtmp/site
+      python3 -W ignore generator/website.py --out "$site"
+    fi
+    echo "== test_website"
+    SKY_SITE=$site python3 -W ignore tests/test_website.py
+    node=${SKY_NODE:-node}
+    if ! command -v "$node" > /dev/null; then
+      skip "test_assemble and test_page: they need Node"
+    else
+      python3 -W ignore generator/build.py --all-kinds --out "$webtmp/kinds" > /dev/null
+      echo "== test_assemble"
+      SKY_SITE=$site SKY_KINDS=$webtmp/kinds "$node" --test tests/web/test_assemble.mjs
+      if ( cd tests/web && "$node" -e "require('playwright')[process.env.BROWSER || 'chromium'].launch()
+             .then((b) => b.close()).catch((e) => { console.log(String(e.message).split('\n')[0]); process.exit(1); })" ); then
+        echo "== test_page"
+        SKY_SITE=$site SKY_KINDS=$webtmp/kinds "$node" --test tests/web/test_page.cjs
+      else
+        skip "test_page: it needs Playwright and its browser (cd tests/web && npm ci && npx playwright install chromium)"
+      fi
+    fi
+  fi
 fi
 echo "sky tests done ($mode)"

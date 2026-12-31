@@ -19,11 +19,13 @@ HIDDEN = ['generator/__pycache__/make_assets.cpython-312.pyc', 'tests/__pycache_
           'out/packages/sky-hills.stheme', 'out/sky-city/theme.json', 'build/sky-city/theme.json', 'dist/sky-hills.stheme',
           'my-sky-hills.stheme', 'tools/my-sky-city.stheme', 'sky-hills-paris.stheme', 'packages/mine/sky-hills.stheme',
           '.pio/libdeps/x', '.DS_Store', '.idea/workspace.xml',
-          '.vscode/settings.json', 'sky_themes.egg-info/PKG-INFO']
+          '.vscode/settings.json', 'sky_themes.egg-info/PKG-INFO', 'tests/web/node_modules/playwright/index.js']
 VISIBLE = ['packages/sky-hills.stheme', 'packages/sky-city.stheme',
            'sky-hills/theme.json', 'sky-city/images/windows.png', 'sky-city/images/strip.png',
            'generator/build.py', 'generator/art/moon/000.png', 'pictures/sky-city/clear-night.gif', 'README.md', 'TECHNICAL.md', 'LICENSE', 'requirements.txt',
-           'tests/run.sh', 'tests/reference/files.json', 'generator/make_assets.py', '.github/workflows/tests.yml', '.gitignore']
+           'tests/run.sh', 'tests/reference/files.json', 'generator/make_assets.py', '.github/workflows/tests.yml', '.gitignore',
+           'generator/website.py', 'web/index.html', 'web/app.js', 'web/assemble.mjs', 'web/style.css', 'web/icon.svg',
+           'tests/web/package.json', 'tests/web/package-lock.json', 'tests/web/test_page.cjs', 'tests/web/test_assemble.mjs']
 
 
 class Ignore(unittest.TestCase):

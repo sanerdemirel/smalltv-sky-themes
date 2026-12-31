@@ -55,12 +55,61 @@ jobs:
           pip install platformio==6.2.0
           pio pkg install --global --library "bblanchon/ArduinoJson@7.4.3" --library "moononournation/GFX Library for Arduino@1.6.9"
 
+      # Node runs the two tests of the website in tests/web: the assembly module, and the page in a browser.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # Playwright at the version of tests/web/package.json (package-lock.json pins it), with its Chromium.
+      - name: Install Playwright and Chromium
+        working-directory: smalltv-sky-themes/tests/web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # The website folder is made once, here. The tests run on this folder (SKY_SITE), and this folder is what is published.
+      - name: Make the website folder
+        working-directory: smalltv-sky-themes
+        env:
+          SMALLTV_MOD: ${{ github.workspace }}/smalltv-mod
+        run: |
+          export SMALLTV_ARDUINOJSON_INCLUDE="$HOME/.platformio/lib/ArduinoJson/src"
+          export SMALLTV_GFX_INCLUDE="$HOME/.platformio/lib/GFX Library for Arduino/src"
+          python3 generator/website.py --out "$RUNNER_TEMP/website"
+
       - name: Run the tests
         working-directory: smalltv-sky-themes
         env:
           SMALLTV_MOD: ${{ github.workspace }}/smalltv-mod
           SMALLTV_MOD_NO_LOCATION: ${{ github.workspace }}/smalltv-mod-before
+          SKY_SITE: ${{ runner.temp }}/website
         run: |
           export SMALLTV_ARDUINOJSON_INCLUDE="$HOME/.platformio/lib/ArduinoJson/src"
           export SMALLTV_GFX_INCLUDE="$HOME/.platformio/lib/GFX Library for Arduino/src"
           sh tests/run.sh all
+
+      - name: Keep the website folder for the publish job
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/website
+
+  # Puts the tested folder on GitHub Pages: only for a push to main, only after the tests have passed. It is the one job that
+  # may write, and it runs no code of this repository. (Settings > Pages > Source must be "GitHub Actions".)
+  publish:
+    needs: tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
