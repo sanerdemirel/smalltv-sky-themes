@@ -13,7 +13,8 @@ A kind with °F or inch is "split": the temperature comes from the source `d` of
   A5 a unit that does not exist is refused
   M1 the data of every kind of both themes: which field comes from which source, the decimals, the intervals
   M2 the texts, the name, the ID
-  M3 °C with mm is the theme of today; the four packages in packages/ are today's, byte for byte
+  M3 °C with mm is the theme of today; the two packages in packages/ are today's, byte for byte, and so are all four of a
+     build into a temporary folder (the 12-hour ones are not kept in the repository; this part needs SMALLTV_MOD)
   M4 the URLs of a split theme are not copied into another theme (--urls-from)
 
 What the engine draws from these manifests is in test_units.cpp, whether the text fits in test_fit_units.py, the build in
@@ -34,8 +35,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / 'generator'))
+sys.path.insert(0, str(HERE))
 
 import make_assets  # noqa: E402
+import test_build  # noqa: E402  (its run() builds once per name into a temporary folder)
 import theme_json  # noqa: E402
 
 TEMPERATURES = ('celsius', 'fahrenheit')
@@ -224,9 +227,17 @@ class Manifests(unittest.TestCase):
             self.assertEqual(built(variant, 24, 'celsius', 'mm'),
                              json.loads((ROOT / f'sky-{variant}' / 'theme.json').read_text(encoding='utf-8')), variant)
 
-    def test_m3_the_four_packages_of_today_are_unchanged(self):
-        for name, want in TODAY_PACKAGES.items():
+    def test_m3_the_two_packages_of_the_repository_are_unchanged(self):
+        for name in ('sky-hills', 'sky-city'):
             data = (ROOT / 'packages' / f'{name}.stheme').read_bytes()
+            self.assertEqual(hashlib.sha256(data).hexdigest(), TODAY_PACKAGES[name], name)
+
+    @unittest.skipUnless(test_build.MOD, 'needs SMALLTV_MOD (a checkout of smalltv-mod)')
+    def test_m3_the_four_packages_of_today_are_unchanged(self):
+        code, output, out = test_build.run('units-four')
+        self.assertEqual(code, 0, output[-800:])
+        for name, want in TODAY_PACKAGES.items():
+            data = (out / 'packages' / f'{name}.stheme').read_bytes()
             self.assertEqual(hashlib.sha256(data).hexdigest(), want, name)
 
     def test_m1_a_place_written_in(self):

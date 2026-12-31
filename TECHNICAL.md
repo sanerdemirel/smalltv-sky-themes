@@ -34,7 +34,7 @@ The seven scenes in the pictures are: `partly-cloudy-day`, `clear-night`, `rain`
 
 ## Install or update a theme
 
-The install steps are in the [README](README.md#install). The first way to get a file is [the download page](#the-download-page). Both themes are also on GitHub at https://github.com/sanerdemirel/smalltv-sky-themes. The packages with °C and mm are `packages/sky-hills.stheme` and `packages/sky-city.stheme` with a 24-hour clock, and `packages/sky-hills-12h.stheme` and `packages/sky-city-12h.stheme` with a 12-hour clock (open the file on GitHub, then **Download raw file**), or the files of the Releases page. Take one of them only: the TV does not have room for two.
+The install steps are in the [README](README.md#install). The first way to get a file is [the download page](#the-download-page). Both themes are also on GitHub at https://github.com/sanerdemirel/smalltv-sky-themes. The packages with °C and mm are `sky-hills.stheme` and `sky-city.stheme` with a 24-hour clock, and `sky-hills-12h.stheme` and `sky-city-12h.stheme` with a 12-hour clock. The first two are also in `packages/` (open the file on GitHub, then **Download raw file**); all four are files of the Releases page. Take one of them only: the TV does not have room for two.
 
 The web page of the TV is `http://` and the address of the TV on your network, which your router shows. The theme stays after a restart.
 
@@ -115,7 +115,7 @@ Do not change the units in a URL by hand: the wind pictures and the wind thresho
 
 ### Other units: °F and inch
 
-The generator also makes each theme with the temperature in °F, the rain in inch, or both, each with either clock: 8 kinds of each theme. The temperature unit and the rain unit are two separate choices; the wind is not printed and stays in km/h. The packages in `packages/` are the ones with °C and mm; the others come from [the download page](#the-download-page) or are [built](#build-it-yourself). All kinds of a theme have the same ID, so a change of kind is made like an update. The file name and the name in the TV's list say only what differs from 24 hours, °C and mm: `sky-city-12h-fahrenheit-inch.stheme` is "Sky City 12h F in".
+The generator also makes each theme with the temperature in °F, the rain in inch, or both, each with either clock: 8 kinds of each theme. The temperature unit and the rain unit are two separate choices; the wind is not printed and stays in km/h. The packages in `packages/` are the ones with a 24-hour clock, °C and mm; the others come from [the download page](#the-download-page) or are [built](#build-it-yourself). All kinds of a theme have the same ID, so a change of kind is made like an update. The file name and the name in the TV's list say only what differs from 24 hours, °C and mm: `sky-city-12h-fahrenheit-inch.stheme` is "Sky City 12h F in".
 
 **Addresses.** `&temperature_unit=fahrenheit` is 28 bytes and `&precipitation_unit=inch` is 24, more than the weather address has free. So in a kind with °F or inch the temperature is asked with the values of the day (`d.temp`), and both sources are fetched every 10 minutes. There is no third request. With inch the weather URL is
 
@@ -178,7 +178,7 @@ With that place the weather URL is 190 bytes. The weather is always that of the 
 python3 generator/build.py --lat 48.9 --lon 2.4 --out my-packages
 ```
 
-This is the build line of [Build it yourself](#build-it-yourself) with the place added, so it needs everything installed there first. It writes the four packages, with that place in the URLs, into `my-packages/packages/` (without `--out` it writes over the packages of this repository). Then install one of them as in the [README](README.md#install); there is no box to tick. More than 4 decimals are refused.
+This is the build line of [Build it yourself](#build-it-yourself) with the place added, so it needs everything installed there first. It writes the four packages, with that place in the URLs, into `my-packages/packages/` (without `--out` it writes over the two packages of this repository and makes no 12-hour ones). Then install one of them as in the [README](README.md#install); there is no box to tick. More than 4 decimals are refused.
 
 **2. Edit and repack.** In both `data[].url` values of `sky-hills/theme.json` (or `sky-city/theme.json`) change `{lat}` and `{lon}` to numbers, and delete `"location": true` from both data sources (the firmware refuses that key in a source that has no placeholder). Then pack the folder with the packer of smalltv-mod. In the smalltv-mod checkout: `python3 tools/smalltv_theme.py build /path/to/sky-hills my-sky-hills.stheme`. This way is for the 24-hour packages: the 12-hour ones have no source folder.
 
@@ -186,7 +186,7 @@ This is the build line of [Build it yourself](#build-it-yourself) with the place
 
 ## Memory and storage
 
-- **Storage, in numbers:** `packages/sky-hills.stheme` is 533,938 bytes (521 KiB) and `packages/sky-city.stheme` is 521,013 bytes (509 KiB). With the 12-hour clock, `packages/sky-hills-12h.stheme` is 539,638 bytes (527 KiB) and `packages/sky-city-12h.stheme` is 526,713 bytes (514 KiB). A package may be 3 MiB at most. The ESP8266 keeps its files in an area of 1 MB; about 819 KB of it was free next to the bundled themes (measured on a SmallTV Ultra). Each package fits; both together do not, so remove one before you install the other.
+- **Storage, in numbers:** `packages/sky-hills.stheme` is 533,938 bytes (521 KiB) and `packages/sky-city.stheme` is 521,013 bytes (509 KiB). With the 12-hour clock, `sky-hills-12h.stheme` is 539,638 bytes (527 KiB) and `sky-city-12h.stheme` is 526,713 bytes (514 KiB). A package may be 3 MiB at most. The ESP8266 keeps its files in an area of 1 MB; about 819 KB of it was free next to the bundled themes (measured on a SmallTV Ultra). Each package fits; both together do not, so remove one before you install the other.
 - **The other kinds** (°F, inch) differ from these four by less than 350 bytes each. Between the 8 kinds of a theme the pictures and the small font are the same files (236 files, 511,302 bytes, for Sky Hills; 237 files, 498,236 bytes, for Sky City). Only `theme.json` differs (9,620 to 10,320 bytes), and the fonts of the time between the two clocks. In the host check the kind that needs most is `sky-city-12h-fahrenheit-inch`: the engine adds 2,648 B, and the check leaves 8,216 B when 10,864 B are free.
 - **Memory, on a device:** measured on a SmallTV Ultra (ESP8266) with the official release 3.19.0 and Sky City 1.1.0, with the web page closed. About 10.7 KB of heap is free while the theme runs. In 21 hours the lowest free heap was 8,120 B and the lowest largest free block 5,200 B, no fetch was refused, and the TV did not restart.
 - **Loop stack, on a device:** with the official release 3.19.0 and Sky City, the lowest free loop stack (`contstk` in `/api/status`) was 880 of 4,096 bytes in 48 hours without a restart.
@@ -224,7 +224,7 @@ python3 generator/build.py
 
 On a system where `pip` refuses to install into the system Python, make a virtual environment first (`python3 -m venv .venv && . .venv/bin/activate`). The same lines, in the same order, are in `.github/workflows/tests.yml`, which runs on every push and checks out the same tag of smalltv-mod.
 
-That rewrites `sky-hills/`, `sky-city/` and `packages/` (the four packages that take the place from the TV), and prints the size, the layers and the show rules of each package. The folders of the 12-hour packages are made in a temporary folder and not kept. Building twice gives the same bytes. `--lat` and `--lon` build the four packages with a place of your own written in (see [Older firmware](#older-firmware-a-place-of-your-own)), `--urls-from theme.json` copies the two URLs from another theme (one with °C and mm), and `--folders-only` draws the folders without a checkout of smalltv-mod.
+That rewrites `sky-hills/`, `sky-city/` and `packages/` (the two standard packages, which take the place from the TV), and prints the size, the layers and the show rules of each package. With `--out DIR` it makes the two 12-hour packages too, four in `DIR/packages/`; their folders are made in a temporary folder and not kept. Building twice gives the same bytes. `--lat` and `--lon` build the packages with a place of your own written in (see [Older firmware](#older-firmware-a-place-of-your-own)), `--urls-from theme.json` copies the two URLs from another theme (one with °C and mm), and `--folders-only` draws the folders without a checkout of smalltv-mod.
 
 **The other kinds** ([°F and inch](#other-units-f-and-inch)). `--clock 12` or `24`, `--temperature celsius` or `fahrenheit` and `--rain mm` or `inch` build that one kind of both themes; what is not given is 24, celsius, mm. `--all-kinds` builds all 16 packages. Each needs a folder of its own with `--out`; the packages are written into its `packages/`, and no source folder is kept (with `--folders-only`, a folder for each kind asked for):
 
@@ -269,7 +269,7 @@ Two more checks are optional:
 | Path | What it is |
 | --- | --- |
 | `sky-hills/`, `sky-city/` | The theme source folders: `theme.json`, pictures and fonts. Pack one with the packer of smalltv-mod. |
-| `packages/` | The four finished packages: `sky-hills.stheme` and `sky-city.stheme`, and the same with a 12-hour clock, `sky-hills-12h.stheme` and `sky-city-12h.stheme`. They take the place from the TV. |
+| `packages/` | The two standard packages: `sky-hills.stheme` and `sky-city.stheme` (24-hour clock, °C, mm). They take the place from the TV. The other kinds are made by the download page and by `build.py`. |
 | `generator/` | The generator: `layout.py` has the numbers, `theme_json.py` the manifest, the other files draw the pictures. `build.py` builds everything. |
 | `generator/fonts/` | Arvo Bold, its licence, and the two changed copies for the 12-hour clock. |
 | `generator/art/moon/` | The eight pictures of the moon's phases. |

@@ -7,6 +7,7 @@ runs none of them for real.
   T3 without Playwright's browser: the page test is named as SKIPPED; in CI an error
   T4 with everything: all three run; a folder is made, or the one of SKY_SITE is tested; a failing test fails run.sh
   T5 the mode "all" has the website tests
+  T6 the memory check gets all four packages: the 12-hour ones are built for it in a temporary folder
 
 Usage: python3 tests/test_run_sh.py     (T3 and T4 need node and Playwright; without them they are skipped, in CI they fail)
 """
@@ -37,6 +38,13 @@ print('ran %s' % os.path.basename(__file__), 'SKY_SITE=' + os.environ.get('SKY_S
 WEBSITE_STAND_IN = """import os, sys
 os.makedirs(sys.argv[sys.argv.index('--out') + 1])
 print('ran website.py')
+"""
+BUILD_STAND_IN = """import pathlib, sys
+assert sys.argv[1:3] == ['--clock', '12'], sys.argv
+packages = pathlib.Path(sys.argv[sys.argv.index('--out') + 1]) / 'packages'
+packages.mkdir(parents=True)
+for theme in ('sky-hills', 'sky-city'):
+    (packages / ('%s-12h.stheme' % theme)).write_text('x')
 """
 JS_STAND_IN = """const { test } = require('node:test');
 test('stand-in', () => { if (process.env.STAND_IN_FAILS === '%s') throw new Error('it fails'); });
@@ -147,6 +155,21 @@ class RunSh(unittest.TestCase):
             code, output = self.run_sh(STAND_IN_FAILS=name)
             self.assertNotEqual(code, 0, f'{name}: {output}')
             self.assertNotIn('sky tests done', output)
+
+    def test_t6_the_memory_check_has_all_four(self):
+        """The two standard packages from packages/, and the two 12-hour ones, which are built for it in a temporary folder."""
+        (self.top / 'generator' / 'build.py').write_text(BUILD_STAND_IN)
+        (self.top / 'tests' / 'check_memory.sh').write_text('for p in "$@"; do test -f "$p" && echo "checked $p"; done\n')
+        (self.top / 'packages').mkdir()
+        for name in ('sky-hills', 'sky-city'):
+            (self.top / 'packages' / f'{name}.stheme').write_text('x')
+        code, output = self.run_sh('memory')
+        self.assertEqual(code, 0, output)
+        checked = [line.split()[1] for line in output.splitlines() if line.startswith('checked ')]
+        self.assertEqual([name.rsplit('/', 1)[1] for name in checked],
+                         ['sky-hills.stheme', 'sky-city.stheme', 'sky-hills-12h.stheme', 'sky-city-12h.stheme'], output)
+        self.assertEqual(checked[:2], ['packages/sky-hills.stheme', 'packages/sky-city.stheme'])
+        self.assertNotIn(str(self.top), ' '.join(checked[2:]), 'the 12-hour ones are not written into the repository')
 
     def test_t5_all_has_the_website(self):
         text = (HERE / 'run.sh').read_text(encoding='utf-8')

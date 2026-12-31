@@ -3,24 +3,27 @@
 
 Needs SMALLTV_MOD (a checkout of smalltv-mod that allows 40 layers), Pillow and a C++ compiler. Builds into temporary folders;
 the folders and packages of this repository are not touched. Checks:
-  B1 build.py exits 0 and its last line is "sky build done"; the packer says "validated" for each of the four packages in packages/
-     (24-hour and 12-hour clock; they take the place from the TV), and the build writes nothing else: no folder in packages/
+  B1 build.py exits 0 and its last line is "sky build done"; with --out the packer says "validated" for each of the four packages
+     (24-hour and 12-hour clock; they take the place from the TV), and the build writes no folder in packages/
   B2 the hills have 35 layers and 31 show rules, the city 36 and 32 (the lit windows); the 12-hour packages have one layer,
      two show rules and one font more (the second time layer); the size is printed
   B3 the data URLs inside the packages: host api.open-meteo.com, at most 200 bytes, terrestrial_radiation, the place is {lat} and
      {lon} with "location": true, the weather is fetched every 600 s and the daily values every 3600 s
   B4 a second build gives the same bytes
-  B5 the packages in packages/ are what a fresh build gives (so a change of the generator needs a new build)
+  B5 the two packages in packages/ are what a fresh build gives (so a change of the generator needs a new build)
   B6 --lat and --lon give another place (a package with a place written in, no "location" key); a bad place or a missing SMALLTV_MOD
      stops with a message and writes nothing
   B7 an engine WITHOUT the location feature (SMALLTV_MOD_NO_LOCATION, optional) refuses a package that takes its place from the TV
      with a clear text and accepts the package of a build with a place written in
-  B8 packages/ holds the four packages and nothing else
+  B8 packages/ holds the two standard packages (24-hour clock) and nothing else
+  B9 a build into the repository's own folders writes these two only, so no 12-hour package appears there; the same with
+     --out naming that folder (this runs a copy of the generator, so nothing here changes)
 (What differs between the 12-hour and the 24-hour packages is in test_clock12.py.)
 Prints 'sky build test passed'.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,6 +40,7 @@ MOD = os.environ.get('SMALLTV_MOD')
 FOLDERS = ('sky-hills', 'sky-city')                                            # the theme source folders
 PACKAGES = ('sky-hills', 'sky-city', 'sky-hills-12h', 'sky-city-12h')           # the packages
 FILES = sorted(f'{name}.stheme' for name in PACKAGES)
+STANDARD = sorted(f'{name}.stheme' for name in FOLDERS)                        # what packages/ of the repository holds
 _TEMP = tempfile.TemporaryDirectory()
 _RUNS = {}
 
@@ -120,9 +124,21 @@ class Build(unittest.TestCase):
         for name in PACKAGES:
             self.assertEqual((one / 'packages' / f'{name}.stheme').read_bytes(), (two / 'packages' / f'{name}.stheme').read_bytes(), name)
 
+    def test_b9_a_build_of_the_repository_writes_the_two_standard_packages(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            shutil.copytree(ROOT / 'generator', Path(scratch) / 'generator', ignore=shutil.ignore_patterns('__pycache__'))
+            for arguments in ([], ['--out', scratch]):
+                done = subprocess.run([sys.executable, '-W', 'ignore', str(Path(scratch) / 'generator' / 'build.py'), *arguments],
+                                      capture_output=True, text=True, env=dict(os.environ, SMALLTV_MOD=MOD))
+                self.assertEqual(done.returncode, 0, done.stdout[-800:] + done.stderr[-800:])
+                self.assertEqual(done.stdout.count(' bytes (validated)'), 2, arguments)
+                self.assertEqual(sorted(path.name for path in (Path(scratch) / 'packages').iterdir()), STANDARD, arguments)
+                for name in STANDARD:
+                    self.assertEqual((Path(scratch) / 'packages' / name).read_bytes(), (ROOT / 'packages' / name).read_bytes(), name)
+
     def test_b5_the_packages_in_the_repository_are_fresh(self):
         _, _, out = run('first')
-        for name in PACKAGES:
+        for name in FOLDERS:
             self.assertEqual((ROOT / 'packages' / f'{name}.stheme').read_bytes(), (out / 'packages' / f'{name}.stheme').read_bytes(), name)
         for name in FOLDERS:
             self.assertEqual((ROOT / name / 'theme.json').read_bytes(), (out / name / 'theme.json').read_bytes(), name)
@@ -184,8 +200,8 @@ class EngineWithoutTheFeature(unittest.TestCase):
 
 
 class BuildWithoutTheChecks(unittest.TestCase):
-    def test_b8_the_four_packages_and_nothing_else(self):
-        self.assertEqual(sorted(path.name for path in (ROOT / 'packages').iterdir()), FILES)
+    def test_b8_the_two_standard_packages_and_nothing_else(self):
+        self.assertEqual(sorted(path.name for path in (ROOT / 'packages').iterdir()), STANDARD)
 
     def test_b6_a_bad_place_stops(self):
         code, output, out = run('bad', '--folders-only', '--lat', '95', '--lon', '0', mod='')

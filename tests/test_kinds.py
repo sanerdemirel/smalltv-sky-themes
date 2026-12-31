@@ -5,7 +5,8 @@
 Needs SMALLTV_MOD (a checkout of smalltv-mod that allows 40 layers), Pillow and a C++ compiler. Builds into temporary folders.
   K1 --all-kinds writes the 16 packages and nothing else; each is validated, and a line says its size, layers and show rules
   K2 the packer of smalltv-mod accepts all 16; the names in the TV's list, the IDs
-  K3 the same input gives the same bytes; the four standard kinds are the packages of this repository, byte for byte
+  K3 the same input gives the same bytes; the four kinds with °C and mm are those of version 1.2.0 (test_units.py pins their
+     SHA-256), and the two with a 24-hour clock are the packages of this repository, byte for byte
   K4 --clock, --temperature and --rain give that kind of both themes (what is not given is the standard), the same bytes as in
      --all-kinds; also with a place written in, and as folders (--folders-only)
   K5 a wrong call stops with a message and writes nothing: a kind without --out, --all-kinds with a kind, a unit that does
@@ -15,6 +16,7 @@ Needs SMALLTV_MOD (a checkout of smalltv-mod that allows 40 layers), Pillow and 
 
 Usage: python3 tests/test_kinds.py
 """
+import hashlib
 import itertools
 import json
 import os
@@ -31,6 +33,7 @@ sys.path.insert(0, str(HERE))
 
 import package_lib  # noqa: E402
 import test_build  # noqa: E402  (its run() builds once per name into a temporary folder)
+import test_units  # noqa: E402  (the pinned SHA-256 of the four packages of version 1.2.0)
 
 THEMES = {'sky-hills': 'Sky Hills', 'sky-city': 'Sky City'}
 
@@ -100,8 +103,11 @@ class Kinds(unittest.TestCase):
         for name in STEMS:
             self.assertEqual((one / 'packages' / f'{name}.stheme').read_bytes(), (two / 'packages' / f'{name}.stheme').read_bytes(), name)
         for theme, clock in itertools.product(THEMES, (24, 12)):
-            name = f'{stem(theme, clock, "celsius", "mm")}.stheme'
-            self.assertEqual((one / 'packages' / name).read_bytes(), (ROOT / 'packages' / name).read_bytes(), name)
+            name = stem(theme, clock, 'celsius', 'mm')
+            data = (one / 'packages' / f'{name}.stheme').read_bytes()
+            self.assertEqual(hashlib.sha256(data).hexdigest(), test_units.TODAY_PACKAGES[name], name)
+            if clock == 24:         # the two that the repository keeps
+                self.assertEqual(data, (ROOT / 'packages' / f'{name}.stheme').read_bytes(), name)
 
     def check_kind(self, name, kind, *arguments):
         """A build of one kind: its two packages and nothing else, the bytes of --all-kinds."""

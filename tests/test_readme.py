@@ -32,7 +32,8 @@ TECHNICAL.md
   R2 the layer count, the show rules, the refresh intervals and the requests a day, the wind speeds and the stale-data
      time, read from the built manifests and from generator/layout.py
   R3 the table of fields: every field of the manifests is in it, with its path; w.rain is the sum of the last 15 minutes
-  R4 the sizes of the four packages in packages/ (the text gives them in bytes and in KiB)
+  R4 the sizes of the four packages with °C and mm (the text gives them in bytes and in KiB); the 12-hour ones are not in
+     packages/: their sizes are recorded here and compared with a build
   R5 every relative link and picture exists
   R6 there is no FILL_IN mark in TECHNICAL.md (a mark would wait for a fact nobody has yet)
   R7 with SMALLTV_MOD: the firmware facts (2 decimals, 6 and 7 bytes, a new look every 5 seconds, the memory numbers) are the ones
@@ -62,6 +63,7 @@ TECHNICAL.md
   R23 the 12-hour packages: the files, one layer more (from the built packages), the one sentence about the smaller AM/PM with
       the high of layout.COLD_HIGH as the screen prints it, the two clock fonts and their maker, the change of the fonts in the
       credits, and that they were not measured on a device
+  R25 packages/ holds the two standard packages: no text names a file there that is not there
   R24 the download page: its address, how it puts a file together and what it checks, how to try it, how it is published, and
       what its tests need; the command and the files it names exist
 The damage classes break a copy of a text in one place at a time and expect the checks above to find it.
@@ -76,6 +78,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -85,6 +88,7 @@ sys.path.insert(0, str(ROOT / 'generator'))
 sys.path.insert(0, str(HERE))
 
 import layout  # noqa: E402
+import make_assets  # noqa: E402
 import package_lib  # noqa: E402
 import theme_json  # noqa: E402
 
@@ -93,6 +97,10 @@ README_SCENES = ('partly-cloudy-day', 'clear-night', 'rain', 'snow')       # the
 THEMES = ('sky-hills', 'sky-city')
 # The four packages: each theme with a 24-hour and with a 12-hour clock.
 PACKAGES = ('sky-hills', 'sky-city', 'sky-hills-12h', 'sky-city-12h')
+# packages/ keeps the two standard ones. The sizes of the two 12-hour ones, which TECHNICAL.md gives too, are recorded here;
+# AgainstSmalltvMod compares them with a build into a temporary folder.
+TWELVE_SIZES = {'sky-hills-12h': 539638, 'sky-city-12h': 526713}
+_TWELVE = {}
 CLOCK_PICTURE = 'pictures/sky-city/12-hour-clock.png'     # the one still picture of the 12-hour clock in README.md
 CLOCK_FONTS = (layout.CLOCK_FONT_FILE, layout.COLD_FONT_FILE)
 # The high from which AM/PM is smaller, as the screen prints it (half away from zero): -9.5 reads -10.
@@ -169,7 +177,25 @@ def grouped(number):
 
 
 def package_size(theme, folder=''):
+    if theme in TWELVE_SIZES:       # not kept in the repository
+        return TWELVE_SIZES[theme]
     return (ROOT / 'packages' / folder / f'{theme}.stheme').stat().st_size
+
+
+def twelve_manifest(theme):
+    """The manifest of a 12-hour package, which the repository does not keep: made by the generator, in a temporary folder."""
+    if theme not in _TWELVE:
+        with tempfile.TemporaryDirectory() as folder:
+            _TWELVE[theme] = make_assets.make(theme.split('-')[1], folder, clock=12)
+    return _TWELVE[theme]
+
+
+def twelve_packages(folder):
+    """Builds the two 12-hour packages into `folder` (needs SMALLTV_MOD): the folder that holds them."""
+    done = subprocess.run([sys.executable, '-W', 'ignore', str(ROOT / 'generator' / 'build.py'), '--clock', '12', '--out', str(folder)],
+                          capture_output=True, text=True, env=dict(os.environ, SMALLTV_MOD=MOD))
+    assert done.returncode == 0, done.stdout[-600:] + done.stderr[-600:]
+    return Path(folder) / 'packages'
 
 
 def read(name):
@@ -509,7 +535,8 @@ def readme_problems(readme, technical):
 
     # S11 the two clocks
     for name in PACKAGES:
-        expect(f'`{name}.stheme`' in readme and (ROOT / 'packages' / f'{name}.stheme').exists(), f'S11 the package {name}.stheme is not named or not there')
+        expect(f'`{name}.stheme`' in readme and (name in TWELVE_SIZES or (ROOT / 'packages' / f'{name}.stheme').exists()),
+               f'S11 the package {name}.stheme is not named or not there')
     first = next((line for line in steps if line.startswith('1. ')), '')
     expect('12-hour' in first and '24-hour' in first, 'S11 the download step does not say which file is for which clock')
     change = next((line for line in section(readme, 'Install').splitlines() if line.startswith('**Change between 24 and 12 hours?**')), '')
@@ -633,11 +660,18 @@ def problems(technical):
 
     for name in PACKAGES:
         size = package_size(name)
-        expect(f'`packages/{name}.stheme` is {size:,} bytes ({kib(size)})' in technical, f'R4 the size of {name}.stheme is {size:,} bytes ({kib(size)})')
+        where = name if name in TWELVE_SIZES else f'packages/{name}'
+        expect(f'`{where}.stheme` is {size:,} bytes ({kib(size)})' in technical, f'R4 the size of {name}.stheme is {size:,} bytes ({kib(size)})')
+
+    # R25 what packages/ holds: no text names a file there that is not there
+    for name in TWELVE_SIZES:
+        expect(f'packages/{name}' not in technical, f'R25 the text names packages/{name}.stheme, which is not there')
+    row = next((line for line in technical.splitlines() if line.startswith('| `packages/` |')), '')
+    expect('The two standard packages' in row and '12h' not in row, 'R25 the table does not say that packages/ holds the two standard packages')
 
     # R23 the 12-hour packages
     for theme in THEMES:
-        half = json.loads(dict(package_lib.read_package((ROOT / 'packages' / f'{theme}-12h.stheme').read_bytes()))['theme.json'])
+        half = twelve_manifest(theme)
         expect(len(half['layers']) == LAYERS[theme] + 1, f'R23 {theme}-12h has {len(half["layers"])} layers, not one more')
         expect([layer['id'] for layer in half['layers'] if layer['id'].startswith('time')] == ['time', 'time-cold'],
                f'R23 {theme}-12h does not have the two time layers')
@@ -889,9 +923,9 @@ class TechnicalClaims(unittest.TestCase):
         """All four packages have the same version."""
         for theme in THEMES:
             self.assertEqual(manifest(theme)['theme']['version'], '1.2.0', theme)
-            for name in (theme, f'{theme}-12h'):
-                entries = dict(package_lib.read_package((ROOT / 'packages' / f'{name}.stheme').read_bytes()))
-                self.assertEqual(json.loads(entries['theme.json'])['theme']['version'], '1.2.0', name)
+            entries = dict(package_lib.read_package((ROOT / 'packages' / f'{theme}.stheme').read_bytes()))
+            self.assertEqual(json.loads(entries['theme.json'])['theme']['version'], '1.2.0', theme)
+            self.assertEqual(twelve_manifest(theme)['theme']['version'], '1.2.0', f'{theme}-12h')
 
     def test_the_author_names_the_font(self):
         for theme in THEMES:
@@ -1088,6 +1122,10 @@ class TheChecksCanFail(unittest.TestCase):
         self.assertTrue(r('R23', '`--small 11`', '`--small 12`'))
         self.assertTrue(r('R23', 'hinting and kerning', 'nothing'))
         self.assertTrue(r('R10', '2,584 B', '2,512 B'))
+
+    def test_a_package_that_is_not_there_is_named(self):
+        self.assertTrue(any('R25' in p for p in self.damaged('`sky-hills-12h.stheme` is', '`packages/sky-hills-12h.stheme` is')))
+        self.assertTrue(any('R25' in p for p in self.damaged('The two standard packages', 'The four packages')))
 
     def test_the_download_page_chapter_changed(self):
         for old, new in (('python3 generator/website.py --out out/site', 'python3 generator/site.py'), ('**GitHub Actions**', 'a branch'),
@@ -1407,9 +1445,20 @@ class AgainstSmalltvMod(unittest.TestCase):
         self.assertIn('lean', self.readme)
         self.assertIn('It is the time\nsince the source\'s last successful fetch, in whole minutes', docs)
 
+    def test_the_12_hour_sizes_are_those_of_a_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            packages = twelve_packages(folder)
+            for theme in THEMES:
+                data = (packages / f'{theme}-12h.stheme').read_bytes()
+                self.assertEqual(len(data), TWELVE_SIZES[f'{theme}-12h'], theme)
+                self.assertEqual(json.loads(dict(package_lib.read_package(data))['theme.json']), twelve_manifest(theme), theme)
+
     def test_the_memory_numbers(self):
-        done = subprocess.run(['sh', str(HERE / 'check_memory.sh')] + [f'packages/{name}.stheme' for name in PACKAGES], cwd=ROOT,
-                              capture_output=True, text=True, env=dict(os.environ, SMALLTV_MOD=MOD))
+        with tempfile.TemporaryDirectory() as folder:
+            twelve = twelve_packages(folder)
+            files = [f'{twelve}/{name}.stheme' if name in TWELVE_SIZES else f'packages/{name}.stheme' for name in PACKAGES]
+            done = subprocess.run(['sh', str(HERE / 'check_memory.sh'), *files], cwd=ROOT,
+                                  capture_output=True, text=True, env=dict(os.environ, SMALLTV_MOD=MOD))
         self.assertEqual(done.returncode, 0, done.stdout[-600:] + done.stderr[-600:])
         for theme, (adds, leaves, free) in HOST_MEMORY.items():
             line = [l for l in done.stdout.splitlines() if f'{theme}.stheme' in l and not l.startswith('==')]

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Builds the two themes: draws the pictures and the manifests into sky-hills/ and sky-city/, then packs each folder into
-a package with the packer of smalltv-mod. Each theme gets a second package with a 12-hour clock and AM/PM
-(sky-hills-12h.stheme, sky-city-12h.stheme); its folder is made in a temporary folder and not kept.
+a package with the packer of smalltv-mod. With --out each theme gets a second package with a 12-hour clock and AM/PM
+(sky-hills-12h.stheme, sky-city-12h.stheme); its folder is made in a temporary folder and not kept. packages/ of this
+repository holds the two standard packages (24-hour clock) only, so a build without --out makes no 12-hour ones.
 
-Without a place (the default) the themes take their place from the TV: the four packages in packages/ (they need the firmware
-release that has the device location in a data URL).
-With --lat and --lon the same four packages are built with that place written in (any firmware from 3.17.0 on).
+Without a place (the default) the themes take their place from the TV (those packages need the firmware release that has
+the device location in a data URL).
+With --lat and --lon the same packages are built with that place written in (any firmware from 3.17.0 on).
 
 Each theme also comes in other KINDS: the temperature in °F, the rain in inch, each with either clock (8 kinds of a theme).
 Those are not kept in this repository: ask for them with --clock, --temperature and --rain (one kind of both themes) or
@@ -132,6 +133,8 @@ def main(argv=None):
     if not args.folders_only and not packer_of(args.mod).exists():
         parser.error(f'{packer_of(args.mod)} not found: SMALLTV_MOD (or --mod) must name a checkout of smalltv-mod')
     out = Path(args.out) if args.out else here.parent
+    # packages/ of the repository keeps the two standard packages only; a folder of one's own gets the 12-hour ones too.
+    own_repository = out.resolve() == here.parent
     if kinds:
         build_kinds(args, out, kinds, place)
         print('sky build done', flush=True)
@@ -144,6 +147,8 @@ def main(argv=None):
             package = out / 'packages' / f'sky-{variant}.stheme'
             pack(args.mod, folder, package)
             print(describe(package, json.loads((folder / 'theme.json').read_text(encoding='utf-8'))), flush=True)
+            if own_repository:
+                continue
             # The 12-hour package: the same theme with another clock. No source folder is kept for it.
             with tempfile.TemporaryDirectory() as scratch:
                 folder = Path(scratch) / f'sky-{variant}-12h'

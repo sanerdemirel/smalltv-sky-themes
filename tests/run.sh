@@ -6,7 +6,8 @@
 #         packer, the renderer or its font tool also need SMALLTV_MOD; they are skipped, and said so, without it.
 # cpp     the logic test (test_logic_sky.cpp) built with the firmware's own theme engine of smalltv-mod, at the layer limit of the
 #         firmware (40), once with doubles and once with floats as the device has them.
-# memory  the heap check of the four packages in packages/ (check_memory.sh; it needs a compiler that can build 32-bit programs)
+# memory  the heap check of the four packages with °C and mm: the two in packages/ and the two 12-hour ones, built for it
+#         (check_memory.sh; it needs a compiler that can build 32-bit programs)
 # web     the website: the folder that generator/website.py makes (test_website.py), the module that puts a file together
 #         (web/test_assemble.mjs, needs Node 22.12 or newer) and the page in a browser (web/test_page.cjs, needs Playwright
 #         and its Chromium: `cd tests/web && npm ci && npx playwright install chromium`; BROWSER=firefox or webkit for
@@ -28,8 +29,9 @@ top=$(dirname "$here")
 mode=${1:-all}
 mod=${SMALLTV_MOD:-}
 tmp=''
+memtmp=''
 webtmp=''
-trap 'rm -rf "$tmp" "$webtmp"' EXIT
+trap 'rm -rf "$tmp" "$memtmp" "$webtmp"' EXIT
 
 # A test of the website that cannot run: said, and in CI the end.
 skip() {
@@ -140,7 +142,12 @@ EOF
 fi
 
 if [ "$mode" = memory ] || [ "$mode" = all ]; then
-  sh tests/check_memory.sh packages/sky-hills.stheme packages/sky-city.stheme packages/sky-hills-12h.stheme packages/sky-city-12h.stheme
+  [ -n "$mod" ] || { echo "run.sh: the memory check needs SMALLTV_MOD"; exit 1; }
+  # The 12-hour packages are not kept in packages/: they are built for the check, in a temporary folder.
+  memtmp=$(mktemp -d)
+  python3 -W ignore generator/build.py --clock 12 --out "$memtmp" > /dev/null
+  sh tests/check_memory.sh packages/sky-hills.stheme packages/sky-city.stheme \
+    "$memtmp/packages/sky-hills-12h.stheme" "$memtmp/packages/sky-city-12h.stheme"
 fi
 
 if [ "$mode" = web ] || [ "$mode" = all ]; then
