@@ -22,8 +22,9 @@ README.md
   S11 the two clocks: all four files are named, the 12-hour one of each theme exists, and the change from one clock to the
      other is switch to another clock, Remove, install the other file, tick the box again (in this order); nothing about the
      size of AM/PM
-  S12 the download page is the first way to a file (its address, in step 1, before the Releases page), and °F and inch are
-     named where °C and mm are (the list of what you see, the big number, the rain)
+  S12 the download page is the first way to a file (the first link of the row at the top, above the pictures, and in step 1
+     before the Releases page), and °F and inch are named where °C and mm are (the list of what you see, the big number, the
+     rain)
 
 TECHNICAL.md
   R1 the URLs (the two that take the place from the TV and the two of a place written in by a build), the byte counts, the 200-byte
@@ -547,6 +548,9 @@ def readme_problems(readme, technical):
     expect(not re.search(r'(?i)smaller|cold days', readme), 'S11 the README speaks about the size of AM/PM')
 
     # S12 the download page first, the Releases page second; the other units named
+    row = next((line for line in readme.splitlines() if ' · ' in line), '')
+    expect(row.startswith(f'[**Download**]({PAGE}) · '), 'S12 the row of links at the top does not start with the download page')
+    expect(0 <= readme.find(row) < readme.find('\n| '), 'S12 the row of links is not above the pictures')
     expect(PAGE in first and '/releases' in first and first.find(PAGE) < first.find('/releases'),
            'S12 step 1 does not give the download page first and the Releases page second')
     seen = section(readme, 'What you see')
@@ -1033,7 +1037,10 @@ class TheShortChecksCanFail(unittest.TestCase):
                     'install the new file as above, click **Remove**, and tick the box again', 'S9')
 
     def test_the_download_page_and_the_units_changed(self):
-        self.caught(PAGE, 'https://example.com/', 'S12')
+        self.caught(f'[download page]({PAGE})', '[download page](https://example.com/)', 'S12 step 1')
+        self.caught(f'[**Download**]({PAGE})', '[**Download**](https://example.com/)', 'S12 the row')
+        self.caught(f'[**Download**]({PAGE}) · [Install](#install)', f'[Install](#install) · [**Download**]({PAGE})', 'S12 the row')
+        self.caught(f'[**Download**]({PAGE}) · ', '', 'S12 the row')
         self.caught('°C or °F', '°C', 'S12')
         self.caught('mm or inch', 'mm', 'S12')
         self.caught('in °C, or in °F if you chose that', 'in °C', 'S12')

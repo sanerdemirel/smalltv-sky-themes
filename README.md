@@ -2,7 +2,7 @@
 
 Two weather themes for the **GeekMagic SmallTV** with the [smalltv-mod](https://github.com/giovi321/smalltv-mod) firmware. The sky on the screen follows the weather and the light outside.
 
-[Install](#install) · [What the weather pictures mean](#what-the-weather-pictures-mean) · [Technical details](TECHNICAL.md)
+[**Download**](https://sanerdemirel.github.io/smalltv-sky-themes/) · [Install](#install) · [What the weather pictures mean](#what-the-weather-pictures-mean) · [Technical details](TECHNICAL.md)
 
 | Sky Hills | Sky City |
 | --- | --- |
