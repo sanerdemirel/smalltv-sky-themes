@@ -2,7 +2,7 @@
 // packages of `generator/build.py --all-kinds` (SKY_KINDS). The folder is served as GitHub Pages serves it, under
 // /smalltv-sky-themes/, and is not written to. Failures of the network are made in the browser (page.route).
 //   P1 all 16 choices: the button names the file, the picture and its text follow, the downloaded bytes are build.py's
-//   P2 the note about °F and inch shows for those kinds only; a choice clears an old message
+//   P2 the note about the 12-hour clock, °F and inch shows for those kinds only; a choice clears an old message
 //   P3 a part that is missing, changed, cut off or not reachable: a message in plain words and no file; then it works again
 //   P4 the list or the script does not load, or the browser cannot make a SHA-256: no file, and the page says what to do
 //   P5 no request to another host, no error in the console, nothing stored; the content security policy is in force
@@ -140,7 +140,8 @@ test('P1 all 16 choices give their file, their name and their picture', { timeou
     assert.equal(await page.locator('#picture').getAttribute('alt'), listed.alt, kind.name);
     await page.waitForFunction(() => document.querySelector('#picture').complete && document.querySelector('#picture').naturalWidth === 240);
     pictures.add(await page.locator('#picture').getAttribute('src'));
-    assert.equal(await page.locator('#untested').isVisible(), kind.temperature === 'fahrenheit' || kind.rain === 'inch', `${kind.name}: the note`);
+    assert.equal(await page.locator('#untested').isVisible(),
+      kind.clock === '12' || kind.temperature === 'fahrenheit' || kind.rain === 'inch', `${kind.name}: the note`);
     const got = await downloaded(page);
     assert.equal(got.name, kind.name);
     assert.ok(same(got.bytes, built(kind.name)), `${kind.name}: bytes (${got.bytes.length} B)`);
@@ -374,7 +375,7 @@ test('P6 names, groups and live regions', async (t) => {
   await page.locator('label:has(input[value="sky-city"])').click();
   assert.equal(await textOf(said), `Picture: ${kindNamed('sky-city.stheme').alt}`);
   await page.locator('label:has(input[value="inch"])').click();
-  assert.equal(await textOf(said), `Picture: ${kindNamed('sky-city-inch.stheme').alt} The versions with °F or inch have not run on a real TV yet.`);
+  assert.equal(await textOf(said), `Picture: ${kindNamed('sky-city-inch.stheme').alt} The versions with a 12-hour clock, °F or inch have not run on a real TV yet.`);
   // the region that is only announced takes no room on the screen
   const box = await said.boundingBox();
   assert.ok(box.width <= 1 && box.height <= 1);

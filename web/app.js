@@ -6,7 +6,7 @@ const form = document.getElementById('choices');
 const loading = document.getElementById('loading');
 const picture = document.getElementById('picture');
 const button = document.getElementById('download');
-const untested = document.getElementById('untested'); // the note about °F and inch; it can be taken out of index.html
+const untested = document.getElementById('untested'); // the note about the 12-hour clock, °F and inch; it can be taken out of index.html
 const done = document.getElementById('done');
 const problem = document.getElementById('problem');
 const said = document.getElementById('said');
@@ -41,7 +41,7 @@ function show(kind) {
   picture.src = kind.picture;
   picture.alt = kind.alt;
   button.textContent = `Download ${kind.name}`;
-  if (untested) untested.hidden = kind.temperature === 'celsius' && kind.rain === 'mm';
+  if (untested) untested.hidden = kind.clock === 24 && kind.temperature === 'celsius' && kind.rain === 'mm';
   done.textContent = '';
   problem.textContent = '';
 }
